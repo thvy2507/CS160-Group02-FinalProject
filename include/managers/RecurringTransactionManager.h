@@ -10,6 +10,8 @@
 #ifndef RECURRING_TRANSACTION_MANAGER_H
 #define RECURRING_TRANSACTION_MANAGER_H
 
+#include <string>
+
 #include "core/Date.h"
 #include "core/DynamicArray.h"
 #include "models/RecurringTransaction.h"
@@ -42,6 +44,10 @@ public:
     // Returns false if any due transaction cannot be generated.
     bool generateMonthlyTransactions(const Date& asOfDate,
                                 TransactionManager& transactionManager);
+
+    // Binary File Operations
+    bool loadFromBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath);
+    bool saveToBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath) const;
 
 private:
     // Private Helpers

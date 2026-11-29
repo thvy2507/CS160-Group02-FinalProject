@@ -177,7 +177,8 @@ bool IncomeSourceManager::loadFromBinary(const std::string& recordFilePath, cons
         return false;
     }
 
-    DynamicArray<IncomeSource> tempSources(header.recordCount == 0 ?                                     4 : static_cast<int>(header.recordCount)
+    DynamicArray<IncomeSource> tempSources(header.recordCount == 0 ?
+                                           4 : static_cast<int>(header.recordCount)
                                            );
 
     int maxId = 0;
@@ -198,8 +199,12 @@ bool IncomeSourceManager::loadFromBinary(const std::string& recordFilePath, cons
         }
     }
 
+    if (header.nextId <= maxId) {
+        return false;
+    }
+
     m_sources = tempSources;
-    m_nextId = maxId + 1;
+    m_nextId = header.nextId;
 
     return true;
 }
@@ -217,7 +222,7 @@ bool IncomeSourceManager::saveToBinary(const std::string& recordFilePath, const 
     }
 
     uint32_t recordCount = static_cast<uint32_t>(m_sources.size());
-    if (!BinaryIO::writeHeader(recordFile, BinaryIO::INCOME_SOURCE_MAGIC, BinaryIO::INCOME_SOURCE_RECORD_SIZE, recordCount)) {
+    if (!BinaryIO::writeHeader(recordFile, BinaryIO::INCOME_SOURCE_MAGIC, BinaryIO::INCOME_SOURCE_RECORD_SIZE, recordCount, m_nextId)) {
         return false;
     }
 

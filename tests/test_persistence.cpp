@@ -61,7 +61,7 @@ void testWalletPersistence() {
 
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
 
-    expectFileSize(RECORD_FILE, 16 + 2 * 29);
+    expectFileSize(RECORD_FILE, BinaryIO::HEADER_SIZE + 2 * BinaryIO::WALLET_RECORD_SIZE);
     expectFileSize(POOL_FILE, 8);
 
     WalletManager restored;
@@ -89,7 +89,7 @@ void testIncomeSourcePersistence() {
 
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
 
-    expectFileSize(RECORD_FILE, 16 + 2 * 13);
+    expectFileSize(RECORD_FILE, BinaryIO::HEADER_SIZE + 2 * BinaryIO::INCOME_SOURCE_RECORD_SIZE);
     expectFileSize(POOL_FILE, 11);
 
     IncomeSourceManager restored;
@@ -117,7 +117,7 @@ void testExpenseCategoryPersistence() {
 
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
 
-    expectFileSize(RECORD_FILE, 16 + 2 * 13);
+    expectFileSize(RECORD_FILE, BinaryIO::HEADER_SIZE + 2 * BinaryIO::EXPENSE_CATEGORY_RECORD_SIZE);
     expectFileSize(POOL_FILE, 8);
 
     ExpenseCategoryManager restored;
@@ -142,7 +142,7 @@ void testEmptyDatasets() {
     ExpenseCategoryManager categories;
 
     assert(wallets.saveToBinary(RECORD_FILE, POOL_FILE));
-    expectFileSize(RECORD_FILE, 16);
+    expectFileSize(RECORD_FILE, BinaryIO::HEADER_SIZE);
     expectFileSize(POOL_FILE, 0);
     assert(wallets.addWallet("Cash", 0) == 1);
     assert(wallets.loadFromBinary(RECORD_FILE, POOL_FILE));
@@ -150,7 +150,7 @@ void testEmptyDatasets() {
     assert(wallets.addWallet("Bank", 0) == 1);
 
     assert(sources.saveToBinary(RECORD_FILE, POOL_FILE));
-    expectFileSize(RECORD_FILE, 16);
+    expectFileSize(RECORD_FILE, BinaryIO::HEADER_SIZE);
     expectFileSize(POOL_FILE, 0);
     assert(sources.addIncomeSource("Salary") == 1);
     assert(sources.loadFromBinary(RECORD_FILE, POOL_FILE));
@@ -158,7 +158,7 @@ void testEmptyDatasets() {
     assert(sources.addIncomeSource("Bonus") == 1);
 
     assert(categories.saveToBinary(RECORD_FILE, POOL_FILE));
-    expectFileSize(RECORD_FILE, 16);
+    expectFileSize(RECORD_FILE, BinaryIO::HEADER_SIZE);
     expectFileSize(POOL_FILE, 0);
     assert(categories.addExpenseCategory("Food") == 1);
     assert(categories.loadFromBinary(RECORD_FILE, POOL_FILE));
@@ -251,17 +251,17 @@ void testInvalidPoolReferences() {
 
     // Invalid offset.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16 + 4, 999);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 4, 999);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     // Invalid length.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16 + 8, 999);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 8, 999);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     // Empty name.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16 + 8, 0);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 8, 0);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     assert(manager.getExpenseCategoryName(1) == "Food");
@@ -275,7 +275,7 @@ void testInvalidDeletionFlag() {
     assert(manager.addWallet("Cash", 1000) == 1);
 
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt8(16 + 28, 2);
+    overwriteUInt8(BinaryIO::HEADER_SIZE + 28, 2);
 
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
     assert(manager.getWalletBalance(1) == 1000);
@@ -292,12 +292,12 @@ void testInvalidIds() {
 
     // Non-positive ID.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16, 0);
+    overwriteUInt32(BinaryIO::HEADER_SIZE, 0);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     // Duplicate ID, including a deleted record.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16 + 13, 1);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 13, 1);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     assert(manager.getAllIncomeSources().size() == 2);
@@ -315,7 +315,7 @@ void testDuplicateActiveNames() {
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
 
     // Make the second record reference the first name.
-    overwriteUInt32(16 + 13 + 4, 0);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 13 + 4, 0);
 
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
     assert(manager.getExpenseCategoryName(2) == "Rent");
@@ -332,18 +332,70 @@ void testExhaustedIds() {
 
     const uint32_t maxId = std::numeric_limits<int32_t>::max();
 
-    // Restore the largest assignable ID.
-    overwriteUInt32(16, maxId - 1);
+    // Restore the exhausted next-ID state.
+    overwriteUInt32(16, maxId);
+    overwriteUInt32(BinaryIO::HEADER_SIZE, maxId - 1);
 
     assert(manager.loadFromBinary(RECORD_FILE, POOL_FILE));
     assert(manager.exists(static_cast<int>(maxId - 1)));
     assert(manager.addIncomeSource("Bonus") == 0);
 
-    // The reserved exhausted-ID value is not a valid record ID.
-    overwriteUInt32(16, maxId);
+    // Reject the reserved value as a record ID.
+    overwriteUInt32(BinaryIO::HEADER_SIZE, maxId);
 
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
     assert(manager.exists(static_cast<int>(maxId - 1)));
+
+    cleanFiles();
+}
+
+void testPersistentNextId() {
+    IncomeSourceManager manager;
+
+    assert(manager.addIncomeSource("Salary") == 1);
+    assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
+
+    // Simulate a persisted next ID greater than maxId + 1.
+    overwriteUInt32(16, 10);
+
+    assert(manager.loadFromBinary(RECORD_FILE, POOL_FILE));
+    assert(manager.addIncomeSource("Bonus") == 10);
+
+    assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
+
+    IncomeSourceManager restored;
+    assert(restored.loadFromBinary(RECORD_FILE, POOL_FILE));
+    assert(restored.addIncomeSource("Freelance") == 11);
+
+    cleanFiles();
+}
+
+void testInvalidNextId() {
+    IncomeSourceManager manager;
+
+    assert(manager.addIncomeSource("Salary") == 1);
+    assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
+
+    // Reject zero and negative next IDs.
+    overwriteUInt32(16, 0);
+    assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
+
+    overwriteUInt32(16, std::numeric_limits<uint32_t>::max());
+    assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
+
+    // Reject next ID equal to the largest stored ID.
+    overwriteUInt32(16, 5);
+    overwriteUInt32(BinaryIO::HEADER_SIZE, 5);
+    assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
+
+    // Reject next ID smaller than the largest stored ID.
+    overwriteUInt32(16, 4);
+    assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
+
+    // The original data and next ID must remain unchanged.
+    assert(manager.getAllIncomeSources().size() == 1);
+    assert(manager.getIncomeSourceName(1) == "Salary");
+    assert(manager.addIncomeSource("Bonus") == 2);
 
     cleanFiles();
 }
@@ -359,7 +411,7 @@ void testWalletBalanceOverflow() {
     {
         std::fstream file(RECORD_FILE, std::ios::binary | std::ios::in | std::ios::out);
 
-        file.seekp(16 + 20);
+        file.seekp(BinaryIO::HEADER_SIZE + 20);
 
         assert(BinaryIO::writeInt64(file, std::numeric_limits<int64_t>::max()
         ));
@@ -415,10 +467,16 @@ int main() {
     testExhaustedIds();
     std::cout << "PASS: Handle exhausted IDs\n";
 
+    testPersistentNextId();
+    std::cout << "PASS: Restore persistent next ID\n";
+
+    testInvalidNextId();
+    std::cout << "PASS: Reject invalid next ID\n";
+
     testWalletBalanceOverflow();
     std::cout << "PASS: Reject aggregate balance overflow\n";
 
-    std::cout << "\nAll 13 persistence test groups passed!\n";
+    std::cout << "\nAll 15 persistence test groups passed!\n";
 
     return 0;
 }
