@@ -292,12 +292,12 @@ void testInvalidIds() {
 
     // Non-positive ID.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16, 0);
+    overwriteUInt32(BinaryIO::HEADER_SIZE, 0);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     // Duplicate ID, including a deleted record.
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
-    overwriteUInt32(16 + 13, 1);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 13, 1);
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
 
     assert(manager.getAllIncomeSources().size() == 2);
@@ -315,7 +315,7 @@ void testDuplicateActiveNames() {
     assert(manager.saveToBinary(RECORD_FILE, POOL_FILE));
 
     // Make the second record reference the first name.
-    overwriteUInt32(16 + 13 + 4, 0);
+    overwriteUInt32(BinaryIO::HEADER_SIZE + 13 + 4, 0);
 
     assert(!manager.loadFromBinary(RECORD_FILE, POOL_FILE));
     assert(manager.getExpenseCategoryName(2) == "Rent");
@@ -411,7 +411,7 @@ void testWalletBalanceOverflow() {
     {
         std::fstream file(RECORD_FILE, std::ios::binary | std::ios::in | std::ios::out);
 
-        file.seekp(16 + 20);
+        file.seekp(BinaryIO::HEADER_SIZE + 20);
 
         assert(BinaryIO::writeInt64(file, std::numeric_limits<int64_t>::max()
         ));
