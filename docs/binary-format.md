@@ -1,9 +1,9 @@
-# Binary Persistence Format — Version 1
+# Binary Persistence Format — Version 2
 
 **Project:** Personal Finance Manager
 **Owner:** TV1 — Core & Integration
-**Sprint:** Sprint 3 — Persistence & Recurring Transactions
-**Status:** Shared format and Binary I/O foundation implemented and tested. Module-specific persistence and integration are in progress.
+**Sprint:** Sprint 4 — Full Persistence & Feature Integration
+**Status:** Version 2 format and Master Data persistence implemented and tested. Transaction, Recurring, and application-level persistence are in progress.
 
 ## 1. Overview
 
@@ -17,8 +17,7 @@ The format is designed to:
 - Support future random-access record operations.
 - Provide shared serialization contracts for all modules.
 
-Sprint 3 focuses on basic Binary Persistence. Full application persistence, random-access updates, and multi-file consistency protection will be completed in later sprints.
-
+Sprint 4 focuses on full application persistence, random-access updates, and multi-file consistency protection.
 ## 2. General Serialization Rules
 
 ### 2.1. Data Types
@@ -26,6 +25,7 @@ Sprint 3 focuses on basic Binary Persistence. Full application persistence, rand
 | Data | On-disk type | Size (bytes) |
 |---|---|---:|
 | Object ID | `int32_t` | 4 |
+| Next ID | `int32_t` | 4 |
 | Monetary value | `int64_t` | 8 |
 | String offset | `uint32_t` | 4 |
 | String length | `uint32_t` | 4 |
@@ -93,11 +93,11 @@ Generated binary data files must not be committed to Git.
 
 The Description Pool files follow the agreed shared binary format and are included in `FILE_STRUCTURE.md`.
 
-Transaction and Recurring persistence implementation follows the Sprint 3 scope.
+Transaction and Recurring persistence implementation follows the Sprint 4 scope.
 
 ## 4. Binary File Header
 
-Every record file begins with a fixed-size 16-byte header.
+Every record file begins with a fixed-size 20-byte header.
 
 | Field | Type | Byte offset | Size |
 |---|---|---:|---:|
@@ -105,21 +105,26 @@ Every record file begins with a fixed-size 16-byte header.
 | Version | `uint32_t` | 4 | 4 |
 | Record size | `uint32_t` | 8 | 4 |
 | Record count | `uint32_t` | 12 | 4 |
-| **Total** | | | **16** |
+| Next ID | `int32_t` | 16 | 4 |
+| **Total** | | | **20** |
 
 ### Header Rules
 
 - Magic contains exactly four ASCII bytes without a null terminator.
-- Version must be `1`.
+- Version must be `2`.
+- All record files use the same header format.
 - Record size must match the expected on-disk record layout.
 - Record count includes all stored records, including soft-deleted Master Data records.
+- Next ID must be positive and greater than every stored ID.
+- Next ID must be greater than the record count.
 - An empty dataset has a valid header with record count equal to zero.
+- Unsupported format versions must be rejected.
 
 ### Record Position
 
 The byte position of a record is calculated using:
 
-```text
+```
 recordPosition = headerSize + index * recordSize
 ```
 
@@ -127,13 +132,13 @@ The record index is zero-based and is independent of the object ID.
 
 ### Expected File Size
 
-```text
-expectedFileSize = 16 + recordCount * recordSize
+```
+expectedFileSize = 20 + recordCount * recordSize
 ```
 
 Use sufficiently wide integer types when calculating file sizes and positions.
 
-Version 1 requires an exact match between the expected file size and the actual file size.
+Version 2 requires an exact match between the expected file size and the actual file size.
 
 ## 5. Master Data Record Layouts
 
@@ -366,7 +371,7 @@ Transaction and Recurring descriptions may be empty.
 
 ### 8.4. Save Strategy
 
-Sprint 3 uses a full rewrite strategy.
+The current implementation uses a full rewrite strategy.
 
 - Add operations modify RAM only.
 - Rename operations modify RAM only.
@@ -378,36 +383,28 @@ Sprint 3 uses a full rewrite strategy.
 
 Models do not need to maintain persistent string offsets while operating in RAM.
 
-String deduplication, append-only pools, and random-access updates are not required in Sprint 3.
+Random-access updates are planned for Sprint 4. String deduplication and pool compaction remain outside the current scope.
 
 ## 9. ID Restoration
 
-For datasets that retain all previously assigned IDs:
-
-```text
-nextId = maxStoredId + 1
-```
+All Managers must persist their next ID in the file header.
 
 Rules:
 
-- An empty dataset starts with next ID equal to 1.
-- Include soft-deleted records when determining the maximum ID.
-- Reject duplicate or non-positive IDs.
-- Do not derive next ID from record count.
-- Do not reuse IDs belonging to soft-deleted records.
+- A newly initialized dataset starts with next ID equal to 1.
+- Restore the next ID directly from the validated file header.
+- Next ID must be greater than every stored ID, including soft-deleted records.
+- Reject duplicate or non-positive record IDs.
+- Do not derive the next ID from the record count or maximum stored ID.
+- Do not reuse previously assigned IDs after soft or physical deletion.
+- Preserve the next ID even when all records have been physically deleted.
 - Check integer limits before incrementing or assigning IDs.
 
 For the supported 32-bit application ID type, `INT32_MAX` is reserved as the exhausted-ID state. The largest assignable ID is `INT32_MAX - 1`.
 
 Add operations must fail safely when no further ID can be assigned.
 
-### Physical Deletion Limitation
-
-Deriving the next ID from the maximum stored ID guarantees ID stability only when previously assigned IDs remain stored.
-
-If records are physically deleted, this approach cannot guarantee that deleted IDs will never be reused.
-
-A persistent next-ID mechanism or retained deletion records may be required in a later format revision.
+Failed load operations must preserve the existing next ID and module data.
 
 ## 10. File Validation and Error Handling
 
@@ -444,7 +441,7 @@ Each Manager must follow this sequence:
 1. Open and validate the required files.
 2. Read records and strings into temporary storage.
 3. Validate records, IDs, references, and business rules.
-4. Calculate the restored next ID.
+4. Validate the persisted next ID against all stored IDs.
 5. Replace existing module data only after successful validation.
 
 If any step fails, release temporary resources and preserve the existing module state, including its next ID.
@@ -509,7 +506,7 @@ bool loadFromBinary(const std::string& recordFilePath, const std::string& descri
 bool saveToBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath) const;
 ```
 
-These interfaces define the shared persistence contract. Their implementation status may differ according to the Sprint 3 module scope.
+These interfaces define the shared persistence contract for all Managers in Sprint 4.
 
 ## 12. Module Integration
 
@@ -543,7 +540,7 @@ Master Data must be restored before loading records that reference Wallet, Incom
 
 Loading and recurring generation are separate operations.
 
-Full application-level persistence orchestration and atomic multi-module loading are deferred to Sprint 4. Sprint 3 verification focuses on individual module restoration and the implemented persistence operations.
+Full application-level persistence orchestration and atomic multi-module loading are implemented as part of the Sprint 4 scope.
 
 ### 12.2. Recurring Generation Dependency
 
@@ -594,7 +591,7 @@ The user supplies an `asOfDate` when requesting generation. FinanceManager repor
 
 Recurring schedules and generation state are currently maintained in memory.
 
-Missed-month handling and in-session duplicate prevention are implemented in Sprint 3. Atomic batch generation, recurring persistence, and full cross-session duplicate prevention remain deferred.
+Missed-month handling and in-session duplicate prevention were implemented in Sprint 3. Recurring persistence and cross-session duplicate prevention are planned for Sprint 4.
 
 ### 12.3. Statistics
 
@@ -616,26 +613,112 @@ Loading and statistics calculations must not modify financial values outside the
 - Verify failed loads preserve existing module state.
 - Run relevant module and integration regression tests.
 
-Transaction and Recurring Persistence verification applies to the portions implemented during Sprint 3. Remaining work must be documented.
-
+Transaction and Recurring persistence must satisfy all applicable verification requirements before Sprint 4 integration.
 ## 14. Current Limitations
 
-The following features are outside the basic Sprint 3 persistence scope:
+The following features are still pending in Sprint 4:
 
 - Atomic saving across multiple files.
 - Application-wide atomic loading.
+- Random-access record updates.
+- Full cross-session recurring duplicate prevention.
+- Complete Transaction and Recurring persistence.
+
+The following features remain outside the current project scope:
+
 - Checksums and comprehensive corruption detection.
 - Detection of all mismatched record and pool file pairs.
-- Random-access record updates.
 - Name Pool compaction and string deduplication.
-- Full cross-session recurring duplicate prevention.
-- Complete Transaction and Recurring Persistence.
+- Migration from unsupported binary format versions.
 
 A successful individual module load does not guarantee consistency across all application data files.
 
-## 15. References
+## 15. Sprint 4 Persistence Contracts
+
+### 15.1. Unified Binary Format
+
+All five record files use Version 2 with a shared 20-byte header defined in Section 4.
+
+Existing record layouts and string pool formats remain unchanged.
+
+Version 1 is no longer supported. Migration of development datasets is outside the current project scope.
+
+### 15.2. Persistent Next ID
+
+All Managers must follow the persistent next-ID rules defined in Section 9, regardless of their deletion strategy.
+
+### 15.3. Manager Responsibilities
+
+- Retain the save/load interfaces defined in Section 11.2.
+- Use shared BinaryIO utilities and DynamicArray.
+- Load and validate temporary data before replacing existing manager state.
+- Restore transactions without replaying wallet balance updates.
+- Restore recurring generation state without generating transactions.
+- Preserve historical references to soft-deleted Master Data records.
+
+### 15.4. Application Persistence
+
+- PersistenceManager coordinates all module save/load operations.
+- Managers serialise data to the file paths supplied by PersistenceManager.
+- All modules must belong to the same consistent saved dataset.
+- Failed loads must not expose partially restored application data.
+- Failed saves must not replace the last valid saved dataset.
+- Recurring generation is separate from data restoration.
+
+### 15.5. Historical Reference Handling
+
+Existing lookup methods remain restricted to active Master Data records.
+
+The following read-only interfaces provide access to both active and soft-deleted records:
+
+```cpp
+// WalletManager
+const Wallet* getStoredWalletById(int walletId) const;
+
+// IncomeSourceManager
+const IncomeSource* getStoredIncomeSourceById(int sourceId) const;
+
+// ExpenseCategoryManager
+const ExpenseCategory* getStoredExpenseCategoryById(int categoryId) const;
+```
+
+- Return `nullptr` when the ID does not exist.
+- New transactions and recurring generation require active references.
+- Transaction and recurring restoration must support historical references.
+- Statistics must preserve historical transactions associated with soft-deleted records.
+- Historical lookup must not reactivate or modify deleted records.
+
+TV2 is responsible for implementing these interfaces. TV3 and TV4 use them for persistence validation and historical reporting.
+
+### 15.6. Transaction Edit/Delete Balance Contract
+
+TransactionManager is responsible for transaction validation and determining balance adjustments. WalletManager is responsible for validating and applying those adjustments.
+
+```cpp
+bool applyBalanceChanges(int firstWalletId, Money firstDelta, int secondWalletId = 0, Money secondDelta = 0);
+```
+
+- Positive deltas increase balances; negative deltas decrease balances.
+- A second wallet ID of zero indicates no second adjustment.
+- Combine adjustments when both wallet IDs are identical.
+- Validate all affected wallets, resulting balances, and aggregate balance limits before applying changes.
+- Reject overflow, insufficient funds, and modifications to deleted wallets.
+- Apply all balance changes successfully or leave every affected balance unchanged.
+
+**Transaction operations:**
+
+- Edit: reverse the original transaction's effect and apply the updated transaction's effect.
+- Delete: reverse the original transaction's effect.
+- Prepare and validate transaction changes before committing balance adjustments.
+- Failed operations must preserve both transaction records and wallet balances.
+- Editing or deleting generated transactions must not reset recurring generation history.
+
+TV2 implements the shared balance adjustment operation. TV3 uses it in Transaction Edit/Delete.
+
+## 16. References
 
 - `CODING_RULES.md`
 - `FILE_STRUCTURE.md`
 - `WEEKLY_PLAN.md`
 - `docs/plans/plan_for_sprint_3.md`
+- `docs/plans/plan_for_sprint_4.md
