@@ -36,6 +36,8 @@ public:
     const DynamicArray<Wallet>& getAllWallets() const;
     int getActiveWalletCount() const;
 
+    const Wallet* getStoredWalletById(int walletId) const;
+
     // Balance Operations
     Money getWalletBalance(int walletId) const;
     Money getTotalBalance() const;
@@ -43,6 +45,8 @@ public:
     bool canWithdraw(int walletId, Money amount, bool allowNegative = false) const;
     bool withdraw(int walletId, Money amount, bool allowNegative = false);
     bool adjustBalance(int walletId, Money delta);
+
+    bool applyBalanceChanges(int firstWalletId, Money firstDelta, int secondWalletId = 0, Money secondDelta = 0);
 
     // Binary File Operations
     bool loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath);

@@ -36,6 +36,8 @@ public:
     const DynamicArray<IncomeSource>& getAllIncomeSources() const;
     int getActiveCount() const;
 
+    const IncomeSource* getStoredIncomeSourceById(int sourceId) const;
+
     // Binary File Operations
     bool loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath);
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;

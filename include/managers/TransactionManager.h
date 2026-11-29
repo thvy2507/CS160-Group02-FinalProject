@@ -9,6 +9,8 @@
 #ifndef TRANSACTION_MANAGER_H
 #define TRANSACTION_MANAGER_H
 
+#include <string>
+
 #include "core/DynamicArray.h"
 #include "models/Expense.h"
 #include "models/Income.h"
@@ -39,6 +41,10 @@ public:
     const Transaction* getTransactionAt(int index) const;
     const Transaction* getTransactionById(int id) const;
     int getTransactionCount() const;
+
+    // Binary File Operations
+    bool loadFromBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath);
+    bool saveToBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath) const;
 
 private:
     // Disable Copying

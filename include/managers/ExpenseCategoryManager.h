@@ -36,6 +36,8 @@ public:
     const DynamicArray<ExpenseCategory>& getAllExpenseCategories() const;
     int getActiveCount() const;
 
+    const ExpenseCategory* getStoredExpenseCategoryById(int categoryId) const;
+
     // Binary File Operations
     bool loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath);
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
