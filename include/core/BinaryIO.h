@@ -58,6 +58,10 @@ namespace BinaryIO {
     // File Operations
     bool getFileSize(std::istream& file, uint64_t& fileSize);
 
+    bool getRecordPosition(const FileHeader& header, uint32_t index, std::streamoff& position);
+    bool seekRecordForRead(std::istream& file, const FileHeader& header, uint32_t index);
+    bool seekRecordForWrite(std::ostream& file, const FileHeader& header, uint32_t index);
+
     // String Pool Operations
     bool isValidPoolReference(uint32_t offset, uint32_t length, uint64_t poolSize);
     bool appendString(std::ostream& file, const std::string& value, uint32_t& offset, uint32_t& length);

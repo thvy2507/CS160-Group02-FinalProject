@@ -277,6 +277,108 @@ void testFileSize() {
     assert(size == 999);
 }
 
+void testRecordPosition() {
+    FileHeader header{
+        {'W', 'A', 'L', 'T'},
+        FORMAT_VERSION,
+        WALLET_RECORD_SIZE,
+        3,
+        4
+    };
+
+    std::streamoff position = 0;
+
+    assert(getRecordPosition(header, 0, position));
+    assert(position == HEADER_SIZE);
+
+    assert(getRecordPosition(header, 1, position));
+    assert(position == HEADER_SIZE + WALLET_RECORD_SIZE);
+
+    assert(getRecordPosition(header, 2, position));
+    assert(position == HEADER_SIZE + 2 * WALLET_RECORD_SIZE);
+}
+
+void testInvalidRecordPosition() {
+    FileHeader header{
+        {'W', 'A', 'L', 'T'},
+        FORMAT_VERSION,
+        WALLET_RECORD_SIZE,
+        3,
+        4
+    };
+
+    std::streamoff position = 999;
+
+    // Index out of range.
+    assert(!getRecordPosition(header, 3, position));
+    assert(position == 999);
+
+    // Empty dataset.
+    header.recordCount = 0;
+    assert(!getRecordPosition(header, 0, position));
+
+    // Invalid record size.
+    header.recordCount = 3;
+    header.recordSize = 0;
+    assert(!getRecordPosition(header, 0, position));
+
+    // Unsupported format version.
+    header.recordSize = WALLET_RECORD_SIZE;
+    header.version = 1;
+    assert(!getRecordPosition(header, 0, position));
+
+    assert(position == 999);
+}
+
+void testRandomAccessOperations() {
+    std::stringstream file;
+
+    constexpr uint32_t RECORD_SIZE = 4;
+
+    assert(writeHeader(file, "TEST", RECORD_SIZE, 3, 4));
+
+    assert(writeInt32(file, 100));
+    assert(writeInt32(file, 200));
+    assert(writeInt32(file, 300));
+
+    file.seekg(0);
+
+    FileHeader header{};
+    assert(readHeader(file, header));
+
+    // Read the third record directly.
+    int32_t value = 0;
+
+    assert(seekRecordForRead(file, header, 2));
+    assert(readInt32(file, value));
+    assert(value == 300);
+
+    // Update the second record directly.
+    assert(seekRecordForWrite(file, header, 1));
+    assert(writeInt32(file, 999));
+
+    // Verify that other records remain unchanged.
+    assert(seekRecordForRead(file, header, 0));
+    assert(readInt32(file, value));
+    assert(value == 100);
+
+    assert(readInt32(file, value));
+    assert(value == 999);
+
+    assert(readInt32(file, value));
+    assert(value == 300);
+
+    // Reject invalid indices.
+    assert(!seekRecordForRead(file, header, 3));
+    assert(!seekRecordForWrite(file, header, 3));
+
+    // Verify that the file size remains unchanged.
+    uint64_t fileSize = 0;
+
+    assert(getFileSize(file, fileSize));
+    assert(fileSize == HEADER_SIZE + 3 * RECORD_SIZE);
+}
+
 // String Pool Tests
 void testStringPoolOperations() {
     std::stringstream pool;
@@ -396,12 +498,16 @@ int main() {
 
     testFileSize();
 
+    testRecordPosition();
+    testInvalidRecordPosition();
+    testRandomAccessOperations();
+
     testStringPoolOperations();
     testEmptyAndUtf8Strings();
     testPoolReferenceValidation();
     testFailedStringOperations();
 
-    std::cout << "All 12 Binary I/O test groups passed!\n";
+    std::cout << "All 15 Binary I/O test groups passed!\n";
 
     return 0;
 }

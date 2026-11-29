@@ -205,6 +205,43 @@ namespace BinaryIO {
         return true;
     }
 
+    bool getRecordPosition(const FileHeader& header, uint32_t index, std::streamoff& position) {
+        if (header.version != FORMAT_VERSION || header.recordSize == 0 || index >= header.recordCount) {
+            return false;
+        }
+
+        uint64_t offset = HEADER_SIZE + static_cast<uint64_t>(index) * header.recordSize;
+
+        if (offset > static_cast<uint64_t>( std::numeric_limits<std::streamoff>::max())) {
+            return false;
+        }
+
+        position = static_cast<std::streamoff>(offset);
+        return true;
+    }
+
+    bool seekRecordForRead(std::istream& file, const FileHeader& header, uint32_t index) {
+        std::streamoff position;
+
+        if (!file || !getRecordPosition(header, index, position)) {
+            return false;
+        }
+
+        file.seekg(position, std::ios::beg);
+        return static_cast<bool>(file);
+    }
+
+    bool seekRecordForWrite(std::ostream& file, const FileHeader& header, uint32_t index) {
+        std::streamoff position;
+
+        if (!file || !getRecordPosition(header, index, position)) {
+            return false;
+        }
+
+        file.seekp(position, std::ios::beg);
+        return static_cast<bool>(file);
+    }
+
     // String Pool Operations
     bool isValidPoolReference(uint32_t offset, uint32_t length, uint64_t poolSize) {
         if (poolSize > std::numeric_limits<uint32_t>::max()) {

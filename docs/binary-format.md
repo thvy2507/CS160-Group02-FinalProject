@@ -481,7 +481,7 @@ The shared Binary I/O utilities are declared in `include/core/BinaryIO.h` and im
 | Integer Write | `writeUInt8`, `writeUInt32`, `writeInt32`, `writeInt64` |
 | Integer Read | `readUInt8`, `readUInt32`, `readInt32`, `readInt64` |
 | File Header | `writeHeader`, `readHeader`, `validateHeader` |
-| File Operations | `getFileSize` |
+| File Operations | `getFileSize`, `getRecordPosition`, `seekRecordForRead`, `seekRecordForWrite` |
 | String Pool | `isValidPoolReference`, `appendString`, `readString` |
 
 All utilities belong to the `BinaryIO` namespace.
@@ -714,6 +714,29 @@ bool applyBalanceChanges(int firstWalletId, Money firstDelta, int secondWalletId
 - Editing or deleting generated transactions must not reset recurring generation history.
 
 TV2 implements the shared balance adjustment operation. TV3 uses it in Transaction Edit/Delete.
+
+### 15.7. Random-access Record Operations
+
+BinaryIO provides the following shared utilities:
+
+```cpp
+bool getRecordPosition(const FileHeader& header, uint32_t index, std::streamoff& position);
+bool seekRecordForRead(std::istream& file, const FileHeader& header, uint32_t index);
+bool seekRecordForWrite(std::ostream& file, const FileHeader& header, uint32_t index);
+```
+
+Rules:
+
+- Validate the file header and file size before performing random-access operations.
+- Use zero-based record indices, not object IDs.
+- Reject out-of-range indices and unsupported format versions.
+- Check integer limits before converting record positions to stream offsets.
+- Preserve the fixed record size when updating existing records.
+- When renaming Master Data records, append the new name to the string pool and update the corresponding offset and length.
+- Perform random-access updates on staging files rather than the last valid application snapshot.
+- Preserve the previous valid snapshot if an update or save operation fails.
+
+BinaryIO handles record positioning and stream operations. Managers remain responsible for record validation, serialization, and business rules.
 
 ## 16. References
 
