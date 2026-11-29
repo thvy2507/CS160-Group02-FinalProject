@@ -738,6 +738,31 @@ Rules:
 
 BinaryIO handles record positioning and stream operations. Managers remain responsible for record validation, serialization, and business rules.
 
+### 15.8. Statistics and Dashboard Integration
+
+The agreed StatisticsMenu integration interface is:
+
+```cpp
+void run(const TransactionManager& transactions,
+         const WalletManager& wallets,
+         const IncomeSourceManager& sources,
+         const ExpenseCategoryManager& categories) const;
+```
+
+Rules:
+
+- Statistics and Dashboard operations must use read-only access to Manager data.
+- Statistics calculations must not modify transactions, wallet balances, or recurring generation state.
+- Historical transactions must remain included in applicable reports even when their referenced Master Data records have been soft-deleted.
+- Use stored-record lookup interfaces to resolve historical wallet, source, and category names.
+- Dashboard balances must reflect active wallets only.
+- Reports must support restored datasets without replaying transactions.
+- Validate input ranges and prevent monetary overflow during aggregation.
+
+TV4 is responsible for implementing StatisticsMenu, StatisticsManager, Dashboard, and NumberFormatter features.
+
+TV1 is responsible for integrating the updated StatisticsMenu interface into FinanceManager.
+
 ## 16. References
 
 - `CODING_RULES.md`
