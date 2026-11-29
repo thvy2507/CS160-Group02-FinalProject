@@ -1,8 +1,8 @@
 /**
  * @file BinaryIO.cpp
  * @author TV1 (Vy)
- * @brief Inplements shared binary serialisation utilities.
- * @note Uses the version 1 little-endian on-disk format.
+ * @brief Implements shared binary serialisation utilities.
+ * @note Uses the version 2 little-endian on-disk format.
  */
 
 #include "core/BinaryIO.h"
@@ -31,7 +31,6 @@ namespace {
         }
 
         file.write(reinterpret_cast<const char*>(bytes), byteCount);
-
         return static_cast<bool>(file);
     }
 
@@ -97,7 +96,6 @@ namespace BinaryIO {
 
     bool readInt32(std::istream& file, int32_t& value) {
         uint32_t result = 0;
-
         if (!readUInt32(file, result)) {
             return false;
         }
@@ -113,7 +111,6 @@ namespace BinaryIO {
 
     bool readInt64(std::istream& file, int64_t& value) {
         uint64_t result = 0;
-
         if (!readUnsigned(file, result, sizeof(value))) {
             return false;
         }
@@ -128,8 +125,8 @@ namespace BinaryIO {
     }
 
     // Header Operations
-    bool writeHeader(std::ostream& file, const std::string& magic, uint32_t recordSize, uint32_t recordCount) {
-        if (magic.size() != 4 || recordSize == 0) {
+    bool writeHeader(std::ostream& file, const std::string& magic, uint32_t recordSize, uint32_t recordCount, int32_t nextId) {
+        if (magic.size() != 4 || recordSize == 0 || nextId <= 0 || recordCount >= static_cast<uint32_t>(nextId)) {
             return false;
         }
 
@@ -137,13 +134,17 @@ namespace BinaryIO {
             return false;
         }
 
-        return writeUInt32(file, FORMAT_VERSION) && writeUInt32(file, recordSize) && writeUInt32(file, recordCount);
+        return writeUInt32(file, FORMAT_VERSION) && writeUInt32(file, recordSize) && writeUInt32(file, recordCount) && writeInt32(file, nextId);
     }
 
     bool readHeader(std::istream& file, FileHeader& header) {
         FileHeader result{};
+        if (!file.read(result.magic, sizeof(result.magic))
+            || !readUInt32(file, result.version)
+            || !readUInt32(file, result.recordSize)
+            || !readUInt32(file, result.recordCount)
+            || !readInt32(file, result.nextId)) {
 
-        if (!file.read(result.magic, sizeof(result.magic)) || !readUInt32(file, result.version) || !readUInt32(file, result.recordSize) || !readUInt32(file, result.recordCount)) {
             return false;
         }
 
@@ -160,12 +161,16 @@ namespace BinaryIO {
             return false;
         }
 
-        if (header.version != FORMAT_VERSION || header.recordSize != expectedRecordSize || header.recordCount > maxRecordCount) {
+        if (header.version != FORMAT_VERSION
+            || header.recordSize != expectedRecordSize
+            || header.recordCount > maxRecordCount
+            || header.nextId <= 0
+            || header.recordCount >= static_cast<uint32_t>(header.nextId)) {
+
             return false;
         }
 
         uint64_t expectedFileSize = HEADER_SIZE + static_cast<uint64_t>(header.recordCount) * header.recordSize;
-
         return fileSize == expectedFileSize;
     }
 

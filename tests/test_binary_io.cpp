@@ -135,13 +135,14 @@ void testFailedIntegerOperations() {
 void testHeaderSerialization() {
     std::stringstream file;
 
-    assert(writeHeader(file, WALLET_MAGIC, WALLET_RECORD_SIZE, 3));
+    assert(writeHeader(file, WALLET_MAGIC, WALLET_RECORD_SIZE, 3, 4));
 
     assert(file.str() == std::string(
-        "WALT\x01\x00\x00\x00"
+        "WALT\x02\x00\x00\x00"
         "\x1D\x00\x00\x00"
-        "\x03\x00\x00\x00",
-        16
+        "\x03\x00\x00\x00"
+        "\x04\x00\x00\x00",
+        20
     ));
 
     file.seekg(0);
@@ -154,6 +155,7 @@ void testHeaderSerialization() {
     assert(header.version == FORMAT_VERSION);
     assert(header.recordSize == WALLET_RECORD_SIZE);
     assert(header.recordCount == 3);
+    assert(header.nextId == 4);
 }
 
 void testHeaderValidation() {
@@ -161,48 +163,83 @@ void testHeaderValidation() {
         {'W', 'A', 'L', 'T'},
         FORMAT_VERSION,
         WALLET_RECORD_SIZE,
-        3
+        3,
+        4
     };
 
-    assert(validateHeader(header, WALLET_MAGIC, 29, 103, 100));
+    assert(validateHeader(header, WALLET_MAGIC, 29, 107, 100));
 
     // Incorrect magic and record size
-    assert(!validateHeader(header, INCOME_SOURCE_MAGIC, 29, 103, 100));
-    assert(!validateHeader(header, WALLET_MAGIC, 13, 103, 100));
+    assert(!validateHeader(header, INCOME_SOURCE_MAGIC, 29, 107, 100));
+    assert(!validateHeader(header, WALLET_MAGIC, 13, 107, 100));
 
     // Incorrect file size
-    assert(!validateHeader(header, WALLET_MAGIC, 29, 102, 100));
-    assert(!validateHeader(header, WALLET_MAGIC, 29, 104, 100));
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 106, 100));
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 108, 100));
 
     // Record count exceeds limit
-    assert(!validateHeader(header, WALLET_MAGIC, 29, 103, 2));
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 107, 2));
 
     // Unsupported version
-    header.version = FORMAT_VERSION + 1;
-    assert(!validateHeader(header, WALLET_MAGIC, 29, 103, 100));
+    header.version = 1;
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 107, 100));
+    header.version = FORMAT_VERSION;
+
+    // Invalid next ID
+    header.nextId = 0;
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 107, 100));
+
+    header.nextId = -1;
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 107, 100));
+
+    header.nextId = 3;
+    assert(!validateHeader(header, WALLET_MAGIC, 29, 107, 100));
+
+    // Deleted records may leave gaps between IDs
+    header.nextId = 10;
+    assert(validateHeader(header, WALLET_MAGIC, 29, 107, 100));
 
     // Empty dataset
-    header.version = FORMAT_VERSION;
     header.recordCount = 0;
+    header.nextId = 1;
 
-    assert(validateHeader(header, WALLET_MAGIC, 29, 16, 100));
+    assert(validateHeader(header, WALLET_MAGIC, 29, 20, 100));
     assert(!validateHeader(header, WALLET_MAGIC, 29, 0, 100));
+
+    // Empty dataset after physical deletion
+    header.nextId = 10;
+    assert(validateHeader(header, WALLET_MAGIC, 29, 20, 100));
+
+    // Exhausted ID state
+    header.nextId = std::numeric_limits<int32_t>::max();
+    assert(validateHeader(header, WALLET_MAGIC, 29, 20, 100));
 }
 
 void testFailedHeaderOperations() {
     std::ostringstream output;
 
-    assert(!writeHeader(output, "BAD", WALLET_RECORD_SIZE, 3));
-    assert(!writeHeader(output, WALLET_MAGIC, 0, 3));
+    assert(!writeHeader(output, "BAD", WALLET_RECORD_SIZE, 3, 4));
+    assert(!writeHeader(output, WALLET_MAGIC, 0, 3, 4));
+    assert(!writeHeader(output, WALLET_MAGIC, WALLET_RECORD_SIZE, 3, 0));
+    assert(!writeHeader(output, WALLET_MAGIC, WALLET_RECORD_SIZE, 3, -1));
+    assert(!writeHeader(output, WALLET_MAGIC, WALLET_RECORD_SIZE, 3, 3));
+
     assert(output.str().empty());
 
-    std::istringstream truncated("WALT");
+    // Header missing the next ID field
+    std::istringstream truncated(std::string(
+        "WALT\x02\x00\x00\x00"
+        "\x1D\x00\x00\x00"
+        "\x03\x00\x00\x00",
+        16
+    ));
 
     FileHeader header{
         {'T', 'E', 'S', 'T'},
         7,
         99,
-        5
+        5,
+        6
     };
 
     assert(!readHeader(truncated, header));
@@ -211,6 +248,7 @@ void testFailedHeaderOperations() {
     assert(header.version == 7);
     assert(header.recordSize == 99);
     assert(header.recordCount == 5);
+    assert(header.nextId == 6);
 }
 
 // File Operation Tests

@@ -2,7 +2,7 @@
  * @file BinaryIO.h
  * @author TV1 (Vy)
  * @brief Provides shared binary serialisation and string pool utilities
- * @note Uses the version 1 little-endian on-disk format
+ * @note Uses the version 2 little-endian on-disk format.
  */
 
 #pragma once
@@ -14,8 +14,8 @@
 namespace BinaryIO {
 
     // Format Constants
-    constexpr uint32_t FORMAT_VERSION = 1;
-    constexpr uint32_t HEADER_SIZE = 16;
+    constexpr uint32_t FORMAT_VERSION = 2;
+    constexpr uint32_t HEADER_SIZE = 20;
 
     constexpr uint32_t WALLET_RECORD_SIZE = 29;
     constexpr uint32_t INCOME_SOURCE_RECORD_SIZE = 13;
@@ -35,6 +35,7 @@ namespace BinaryIO {
         uint32_t version;
         uint32_t recordSize;
         uint32_t recordCount;
+        int32_t nextId;
     };
 
     // Integer Write Operations
@@ -50,10 +51,8 @@ namespace BinaryIO {
     bool readInt64(std::istream& file, int64_t& value);
 
     // Header Operations
-    bool writeHeader(std::ostream& file, const std::string& magic, uint32_t recordSize, uint32_t recordCount);
-
+    bool writeHeader(std::ostream& file, const std::string& magic, uint32_t recordSize, uint32_t recordCount, int32_t nextId);
     bool readHeader(std::istream& file, FileHeader& header);
-
     bool validateHeader(const FileHeader& header, const std::string& expectedMagic, uint32_t expectedRecordSize, uint64_t fileSize, uint32_t maxRecordCount);
 
     // File Operations
@@ -61,9 +60,7 @@ namespace BinaryIO {
 
     // String Pool Operations
     bool isValidPoolReference(uint32_t offset, uint32_t length, uint64_t poolSize);
-
     bool appendString(std::ostream& file, const std::string& value, uint32_t& offset, uint32_t& length);
-
     bool readString(std::istream& file, uint32_t offset, uint32_t length, uint64_t poolSize, std::string& value);
 
 } // namespace BinaryIO

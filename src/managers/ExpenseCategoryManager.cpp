@@ -196,8 +196,12 @@ bool ExpenseCategoryManager::loadFromBinary(const std::string& recordFilePath, c
         }
     }
 
+    if (header.nextId <= maxId) {
+        return false;
+    }
+
     m_categories = tempCategories;
-    m_nextId = maxId + 1;
+    m_nextId = header.nextId;
 
     return true;
 }
@@ -215,7 +219,7 @@ bool ExpenseCategoryManager::saveToBinary(const std::string& recordFilePath, con
     }
 
     uint32_t recordCount = static_cast<uint32_t>(m_categories.size());
-    if (!BinaryIO::writeHeader(recordFile, BinaryIO::EXPENSE_CATEGORY_MAGIC, BinaryIO::EXPENSE_CATEGORY_RECORD_SIZE, recordCount)) {
+    if (!BinaryIO::writeHeader(recordFile, BinaryIO::EXPENSE_CATEGORY_MAGIC, BinaryIO::EXPENSE_CATEGORY_RECORD_SIZE, recordCount, m_nextId)) {
         return false;
     }
 

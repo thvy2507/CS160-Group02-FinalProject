@@ -283,8 +283,12 @@ bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std:
         }
     }
 
+    if (header.nextId <= maxId) {
+        return false;
+    }
+
     m_wallets = tempWallets;
-    m_nextId = maxId + 1;
+    m_nextId = header.nextId;
 
     return true;
 }
@@ -302,8 +306,7 @@ bool WalletManager::saveToBinary(const std::string& recordFilePath, const std::s
     }
 
     uint32_t recordCount = static_cast<uint32_t>(m_wallets.size());
-
-    if (!BinaryIO::writeHeader(recordFile, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, recordCount)) {
+    if (!BinaryIO::writeHeader(recordFile, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, recordCount, m_nextId)) {
         return false;
     }
 
