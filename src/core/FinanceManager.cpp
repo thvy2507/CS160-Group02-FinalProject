@@ -133,7 +133,7 @@ bool FinanceManager::readDate(const std::string& prompt, Date& date) const {
     }
 }
 
-bool FinanceManager::readRecurringReferences(
+bool FinanceManager::readTransactionReferences(
     TransactionType type, int& walletId,
     int& sourceOrCategoryId) const {
 
@@ -194,7 +194,7 @@ bool FinanceManager::readRecurringDetails(
     std::string description;
     int hasEndDate;
 
-    if (!readRecurringReferences(type, walletId, sourceOrCategoryId)) {
+    if (!readTransactionReferences(type, walletId, sourceOrCategoryId)) {
         return false;
     }
 
@@ -244,6 +244,42 @@ bool FinanceManager::readRecurringDetails(
     }
 
     recurring = candidate;
+    return true;
+}
+
+bool FinanceManager::selectTransaction(TransactionType type, const Transaction *&transaction) const {
+    transaction = nullptr;
+
+    bool found = false;
+
+    for (int i = 0; i < m_data->transactionManager.getTransactionCount(); ++i) {
+        const Transaction* current = m_data->transactionManager.getTransactionAt(i);
+        if (current && current->getType() == type) {
+            found = true;
+            break;
+        }
+    }
+
+    if (!found) {
+        std::cout << "No transactions found.\n";
+        return true;
+    }
+
+    viewTransactions(type);
+
+    int id;
+    if (!readInt("Transaction ID: ", id)) {
+        return false;
+    }
+
+    const Transaction* selected = m_data->transactionManager.getTransactionById(id);
+    if (!selected || selected->getType() != type) {
+        std::cout << "Transaction not found.\n";
+        return true;
+    }
+
+    transaction = selected;
+
     return true;
 }
 
@@ -321,8 +357,15 @@ void FinanceManager::runIncomeMenu() {
                 break;
 
             case 3:
+                if (!editTransaction(TransactionType::INCOME)) {
+                    return;
+                }
+                break;
+
             case 4:
-                std::cout << "This operation is not implemented yet.\n";
+                if (!deleteTransaction(TransactionType::INCOME)) {
+                    return;
+                }
                 break;
 
             case 5:
@@ -459,8 +502,14 @@ void FinanceManager::runExpenseMenu() {
                 break;
 
             case 3:
+                if (!editTransaction(TransactionType::EXPENSE)) {
+                    return;
+                }
+                break;
             case 4:
-                std::cout << "This operation is not implemented yet.\n";
+                if (!deleteTransaction(TransactionType::EXPENSE)) {
+                    return;
+                }
                 break;
 
             case 5:
@@ -893,6 +942,107 @@ void FinanceManager::viewTransactions(TransactionType type) const {
     if (!found) {
         std::cout << "No transactions found.\n";
     }
+}
+
+bool FinanceManager::editTransaction(TransactionType type) {
+    const Transaction* existing = nullptr;
+    if (!selectTransaction(type, existing)) {
+        return false;
+    }
+
+    if (!existing) {
+        return true;
+    }
+
+    int id = existing->getId();
+    int walletId;
+    int sourceOrCategoryId;
+    long long amount;
+    Date date;
+    std::string description;
+
+    if (m_data->walletManager.getActiveWalletCount() == 0) {
+        std::cout << "Please create a wallet first.\n";
+        return true;
+    }
+
+    if (!readTransactionReferences(type, walletId, sourceOrCategoryId)) {
+        return static_cast<bool>(std::cin);
+    }
+
+    if (!readMoney("New amount (VND): ", amount)) {
+        return false;
+    }
+
+    if (amount <= 0) {
+        std::cout << "Amount must be greater than zero.\n";
+        return true;
+    }
+
+    if (!readDate("New date (DD/MM/YYYY): ", date)) {
+        return false;
+    }
+
+    if (!readText("New description: ", description, true)) {
+        return false;
+    }
+
+    bool success;
+
+    if (type == TransactionType::INCOME) {
+        Income updated(id, date, amount, description, walletId, sourceOrCategoryId);
+
+        success = m_data->transactionManager.editIncome(id, updated);
+    } else {
+        Expense updated(id, date, amount, description, walletId, sourceOrCategoryId);
+
+        success = m_data->transactionManager.editExpense(id, updated);
+    }
+
+    if (success) {
+        std::cout << "Transaction updated successfully.\n";
+    } else {
+        std::cout << "Unable to update transaction.\n";
+    }
+
+    return true;
+}
+
+bool FinanceManager::deleteTransaction(TransactionType type) {
+    const Transaction* existing = nullptr;
+    if (!selectTransaction(type, existing)) {
+        return false;
+    }
+
+    if (!existing) {
+        return true;
+    }
+
+    int id = existing->getId();
+
+    int confirmation;
+
+    if (!readInt("Confirm deletion (1. Yes, 0. No): ", confirmation)) {
+        return false;
+    }
+
+    if (confirmation == 0) {
+        std::cout << "Deletion cancelled.\n";
+        return true;
+    }
+
+    if (confirmation != 1) {
+        std::cout << "Invalid option.\n";
+        return true;
+    }
+
+    if (m_data->transactionManager.deleteTransaction(id)) {
+        std::cout << "Transaction deleted successfully.\n";
+    } else {
+        std::cout << "Unable to delete transaction.\n";
+    }
+
+    return true;
 }
 
 // Recurring Transaction Operations
