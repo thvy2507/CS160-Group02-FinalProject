@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "core/PersistenceManager.h"
 #include "ui/StatisticsMenu.h"
 
 // Constructors
@@ -37,6 +38,38 @@ void FinanceManager::run() {
             return;
         }
     }
+}
+
+bool FinanceManager::runWithPersistence(const std::string& dataDirectory) {
+    PersistenceManager persistence(dataDirectory);
+
+    LoadResult result = persistence.loadAll(m_data);
+
+    switch (result) {
+        case LoadResult::FIRST_RUN:
+            std::cout << "No saved data found. Starting a new session.\n";
+            break;
+
+        case LoadResult::SUCCESS:
+            std::cout << "Application data loaded successfully.\n";
+            break;
+
+        case LoadResult::FAILED:
+            std::cout << "Unable to load application data.\n";
+            std::cout << "Existing data has been preserved.\n";
+            return false;
+    }
+
+    run();
+
+    if (!persistence.saveAll(*m_data)) {
+        std::cout << "Unable to save application data.\n";
+        return false;
+    }
+
+    std::cout << "Application data saved successfully.\n";
+
+    return true;
 }
 
 // Input Helpers

@@ -23,6 +23,7 @@ public:
 
     // Application Control
     void run();
+    bool runWithPersistence(const std::string& dataDirectory = "data");
 
 private:
     // Input Helpers
