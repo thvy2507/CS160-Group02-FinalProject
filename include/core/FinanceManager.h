@@ -8,17 +8,18 @@
 
 #include <string>
 
+#include "core/ApplicationData.h"
 #include "core/Date.h"
-#include "managers/ExpenseCategoryManager.h"
-#include "managers/IncomeSourceManager.h"
-#include "managers/RecurringTransactionManager.h"
-#include "managers/TransactionManager.h"
-#include "managers/WalletManager.h"
 
 class FinanceManager {
 public:
-    // Constructors
+    // Constructors & Destructor
     FinanceManager();
+    ~FinanceManager();
+
+    // Disable Copying
+    FinanceManager(const FinanceManager&) = delete;
+    FinanceManager& operator=(const FinanceManager&) = delete;
 
     // Application Control
     void run();
@@ -59,9 +60,5 @@ private:
     bool generateMonthlyTransactions();
 
     // Private Members
-    WalletManager m_walletManager;
-    IncomeSourceManager m_incomeSourceManager;
-    ExpenseCategoryManager m_expenseCategoryManager;
-    TransactionManager m_transactionManager;
-    RecurringTransactionManager m_recurringTransactionManager;
+    ApplicationData* m_data;
 };

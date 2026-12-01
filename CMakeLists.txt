@@ -9,6 +9,7 @@ add_executable(PersonalFinanceManager
     src/core/FinanceManager.cpp
     src/core/Date.cpp
     src/core/BinaryIO.cpp
+    src/core/ApplicationData.cpp
 
     # Models
     src/models/Wallet.cpp
