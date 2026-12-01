@@ -53,3 +53,22 @@ else()
         -Wall -Wextra -Wpedantic
     )
 endif()
+
+# Xcode project organization
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+    file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS
+        "${PROJECT_SOURCE_DIR}/include/*.h"
+    )
+
+    target_sources(PersonalFinanceManager PRIVATE
+        ${PROJECT_HEADERS}
+    )
+
+    get_target_property(PROJECT_SOURCES
+        PersonalFinanceManager SOURCES
+    )
+
+    source_group(TREE "${PROJECT_SOURCE_DIR}"
+        FILES ${PROJECT_SOURCES}
+    )
+endif()
