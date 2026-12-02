@@ -1,7 +1,13 @@
+/**
+ * @file ExpenseCategoryManager.h
+ * @author TV2
+ * @brief Manages expense categories
+ */
 #ifndef MANAGERS_EXPENSE_CATEGORY_MANAGER_H
 #define MANAGERS_EXPENSE_CATEGORY_MANAGER_H
 
 #include <string>
+
 #include "core/DynamicArray.h"
 #include "models/ExpenseCategory.h"
 
@@ -10,9 +16,9 @@ public:
     ExpenseCategoryManager();
     ~ExpenseCategoryManager() = default;
 
-    int addExpenseCategory(const std::string& name);
-    bool editExpenseCategory(int categoryId, const std::string& newName);
-    bool deleteExpenseCategory(int categoryId);
+    int addExpenseCategory(const std::string& name, const std::string& recordPath = "", const std::string& poolPath = "");
+    bool editExpenseCategory(int categoryId, const std::string& newName, const std::string& recordPath = "", const std::string& poolPath = "");
+    bool deleteExpenseCategory(int categoryId, const std::string& recordPath = "");
     void viewAllExpenseCategories() const;
 
     bool exists(int categoryId) const;
@@ -28,8 +34,9 @@ public:
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
 
 private:
-    DynamicArray<ExpenseCategory> categories_;
-    int nextId_;
+    bool updateRecordInFile(int index, const std::string& recordPath) const;
+    DynamicArray<ExpenseCategory> m_categories;
+    int m_nextId;
 };
 
 #endif

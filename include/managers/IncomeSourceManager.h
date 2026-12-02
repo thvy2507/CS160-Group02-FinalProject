@@ -1,7 +1,13 @@
+/**
+ * @file IncomeSourceManager.h
+ * @author TV2
+ * @brief Manages income sources
+ */
 #ifndef MANAGERS_INCOME_SOURCE_MANAGER_H
 #define MANAGERS_INCOME_SOURCE_MANAGER_H
 
 #include <string>
+
 #include "core/DynamicArray.h"
 #include "models/IncomeSource.h"
 
@@ -10,9 +16,9 @@ public:
     IncomeSourceManager();
     ~IncomeSourceManager() = default;
 
-    int addIncomeSource(const std::string& name);
-    bool editIncomeSource(int sourceId, const std::string& newName);
-    bool deleteIncomeSource(int sourceId);
+    int addIncomeSource(const std::string& name, const std::string& recordPath = "", const std::string& poolPath = "");
+    bool editIncomeSource(int sourceId, const std::string& newName, const std::string& recordPath = "", const std::string& poolPath = "");
+    bool deleteIncomeSource(int sourceId, const std::string& recordPath = "");
     void viewAllIncomeSources() const;
 
     bool exists(int sourceId) const;
@@ -28,8 +34,9 @@ public:
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
 
 private:
-    DynamicArray<IncomeSource> sources_;
-    int nextId_;
+    bool updateRecordInFile(int index, const std::string& recordPath) const;
+    DynamicArray<IncomeSource> m_sources;
+    int m_nextId;
 };
 
 #endif

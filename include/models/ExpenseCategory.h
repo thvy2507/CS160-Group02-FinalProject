@@ -1,3 +1,8 @@
+/**
+ * @file ExpenseCategory.h
+ * @author TV2
+ * @brief ExpenseCategory model and binary record definition
+ */
 #ifndef MODELS_EXPENSE_CATEGORY_H
 #define MODELS_EXPENSE_CATEGORY_H
 
@@ -32,9 +37,9 @@ public:
     static ExpenseCategory fromRecord(const ExpenseCategoryRecord& record, const std::string& resolvedName);
 
 private:
-    int id_;
-    std::string name_;
-    bool isDeleted_;
+    int m_id;
+    std::string m_name;
+    bool m_isDeleted;
 };
 
 #endif

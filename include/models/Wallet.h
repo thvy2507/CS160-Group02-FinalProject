@@ -1,3 +1,8 @@
+/**
+ * @file Wallet.h
+ * @author TV2
+ * @brief Wallet model and binary record definition
+ */
 #ifndef MODELS_WALLET_H
 #define MODELS_WALLET_H
 
@@ -16,7 +21,7 @@ struct WalletRecord {
     uint8_t isDeleted;
 };
 
-static_assert(std::is_trivially_copyable_v<WalletRecord>, "WalletRecord must be trivially copyable");
+static_assert(std::is_trivially_copyable_v<WalletRecord>, "Must be trivially copyable");
 
 class Wallet {
 public:
@@ -40,17 +45,17 @@ public:
     bool canWithdraw(Money amount, bool allowNegative = false) const;
     bool deposit(Money amount);
     bool withdraw(Money amount, bool allowNegative = false);
-    void adjustBalance(Money delta);
+    bool adjustBalance(Money delta);
 
     WalletRecord toRecord(uint32_t nameOffset, uint32_t nameLength) const;
     static Wallet fromRecord(const WalletRecord& record, const std::string& resolvedName);
 
 private:
-    int id_;
-    std::string name_;
-    Money initialBalance_;
-    Money balance_;
-    bool isDeleted_;
+    int m_id;
+    std::string m_name;
+    Money m_initialBalance;
+    Money m_balance;
+    bool m_isDeleted;
 };
 
 #endif
