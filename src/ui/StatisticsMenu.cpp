@@ -21,6 +21,7 @@
 
 namespace {
 
+// Constants
 constexpr int BACK = 0;
 constexpr int DATE_SUMMARY = 1;
 constexpr int WALLET_SUMMARY = 2;
@@ -151,6 +152,7 @@ void StatisticsMenu::run(const TransactionManager& transactions, const WalletMan
     runReports(transactions, wallets, &sources, &categories);
 }
 
+// Menu Helpers
 void StatisticsMenu::runReports(const TransactionManager& transactions, const WalletManager& wallets,
                                 const IncomeSourceManager* sources,
                                 const ExpenseCategoryManager* categories) const {
@@ -184,7 +186,7 @@ void StatisticsMenu::runReports(const TransactionManager& transactions, const Wa
     }
 }
 
-// Private Helpers
+// Input Helpers
 bool StatisticsMenu::readDate(const char* prompt, Date& date) const {
     std::string line;
 
@@ -219,6 +221,7 @@ bool StatisticsMenu::readDateRange(Date& start, Date& end) const {
         && readDate("End date (DD/MM/YYYY): ", end);
 }
 
+// Report Operations
 bool StatisticsMenu::showDateSummary(
     const TransactionManager& transactions) const {
     Date start;
@@ -316,7 +319,8 @@ bool StatisticsMenu::showAnnualOverview(const TransactionManager& transactions) 
     return true;
 }
 
-bool StatisticsMenu::showBreakdown(const TransactionManager& transactions, bool income,
+bool StatisticsMenu::showBreakdown(const TransactionManager& transactions,
+                                   bool isIncome,
                                    const IncomeSourceManager* sources,
                                    const ExpenseCategoryManager* categories) const {
     DynamicArray<int> years;
@@ -329,14 +333,14 @@ bool StatisticsMenu::showBreakdown(const TransactionManager& transactions, bool 
 
     StatisticsManager statistics;
     DynamicArray<BreakdownResult> rows;
-    const bool success = income ? statistics.calculateIncomeBySource(transactions, years, rows)
-                                : statistics.calculateExpensesByCategory(transactions, years, rows);
+    const bool success = isIncome ? statistics.calculateIncomeBySource(transactions, years, rows)
+                                  : statistics.calculateExpensesByCategory(transactions, years, rows);
     if (!success) {
         std::cout << "Unable to calculate breakdown. Check the transaction data.\n";
         return true;
     }
 
-    if (income) {
+    if (isIncome) {
         std::cout << "\n=== INCOME BY SOURCE ===\n";
         printBreakdown(rows, sources ? &sources->getAllIncomeSources() : nullptr);
     } else {
