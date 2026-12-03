@@ -114,15 +114,15 @@ bool testCompleteWorkflow() {
     passed &= expectContains(output, "Insufficient wallet balance.", "Reject excessive expense");
 
     passed &= expectContains(output,
-        "Total Income: 500000 VND\n"
-        "Total Expense: 200000 VND\n"
-        "Net Balance: 300000 VND",
+        "Total Income: 500,000 VND\n"
+        "Total Expense: 200,000 VND\n"
+        "Net Balance: 300,000 VND",
         "Monthly summary");
 
     passed &= expectContains(output,
         "Total Income: 0 VND\n"
-        "Total Expense: 200000 VND\n"
-        "Net Balance: -200000 VND",
+        "Total Expense: 200,000 VND\n"
+        "Net Balance: -200,000 VND",
         "Single-day summary");
 
     passed &= expectContains(output,
