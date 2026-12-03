@@ -11,7 +11,7 @@ template <typename T> class DynamicArray;
 
 class Dashboard {
 public:
+    // Display Operations
     // Returns false if the total is out of range or output fails.
     bool show(const DynamicArray<Wallet>& wallets) const;
-    void showPreview() const;
 };

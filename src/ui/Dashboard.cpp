@@ -16,11 +16,13 @@
 
 namespace {
 
+// Constants
 // Enough room for a signed 64-bit amount formatted with separators and VND.
 constexpr std::string::size_type BALANCE_COLUMN_WIDTH = 30;
 constexpr Money MAX_BALANCE = std::numeric_limits<Money>::max();
 constexpr Money MIN_BALANCE = std::numeric_limits<Money>::min();
 
+// Output Helpers
 void printWalletRow(const std::string& balance, const std::string& walletName) {
     if (balance.size() < BALANCE_COLUMN_WIDTH) {
         std::cout << std::string(BALANCE_COLUMN_WIDTH - balance.size(), ' ');
@@ -30,6 +32,7 @@ void printWalletRow(const std::string& balance, const std::string& walletName) {
 
 } // namespace
 
+// Display Operations
 bool Dashboard::show(const DynamicArray<Wallet>& wallets) const {
     Money total = 0;
     bool hasActiveWallets = false;
@@ -72,12 +75,4 @@ bool Dashboard::show(const DynamicArray<Wallet>& wallets) const {
         printWalletRow(formatted, wallet.getName());
     }
     return static_cast<bool>(std::cout);
-}
-
-void Dashboard::showPreview() const {
-    std::cout << "=== DASHBOARD: DESIGN PREVIEW ===\n"
-              << "Total balance: [sum of current wallet balances]\n"
-              << "Wallet name | Current balance (VND)\n"
-              << "[wallet]    | [balance]\n"
-              << "No wallets: No wallets available; total 0 VND.\n";
 }

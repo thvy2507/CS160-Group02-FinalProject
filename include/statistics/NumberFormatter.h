@@ -1,8 +1,7 @@
 /**
  * @file NumberFormatter.h
  * @author TV4
- * @brief Week 1 statistics and dashboard interface skeleton.
- * @note Proposed interfaces; shared model APIs require team review.
+ * @brief Declares financial number formatting utilities.
  */
 
 #pragma once
@@ -11,6 +10,6 @@
 
 class NumberFormatter {
 public:
-    // Proposed format: 1,234,567 VND. False leaves output unchanged.
+    // Formatting Operations
     static bool formatMoney(long long amount, std::string& output);
 };
