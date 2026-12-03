@@ -1,6 +1,6 @@
 /**
  * @file StatisticsManager.cpp
- * @author TV4
+ * @author TV4 (Tan)
  * @brief Provides financial reports and statistics.
  * @note Reports aggregate read-only transaction data.
  */
@@ -20,6 +20,7 @@
 
 namespace {
 
+// Constants
 constexpr long long MAX_AMOUNT = std::numeric_limits<long long>::max();
 
 // Statistics Helpers
@@ -54,7 +55,7 @@ bool calculateSummaryForRange(
             continue;
         }
 
-        long long amount = transaction->getAmount();
+        const long long amount = transaction->getAmount();
         if (amount <= 0) {
             return false;
         }
@@ -79,6 +80,7 @@ bool calculateSummaryForRange(
     return true;
 }
 
+// Year Selection Helpers
 bool includesYear(const DynamicArray<int>& years, int year) {
     for (int i = 0; i < years.getSize(); ++i) {
         if (years[i] == year) {
@@ -88,14 +90,21 @@ bool includesYear(const DynamicArray<int>& years, int year) {
     return false;
 }
 
+// Breakdown Helpers
 int getBreakdownId(const Transaction& transaction, TransactionType type) {
     if (type == TransactionType::INCOME) {
-        const auto* income = dynamic_cast<const Income*>(&transaction);
+        const Income* income = dynamic_cast<const Income*>(&transaction);
+
         return income ? income->getIncomeSourceId() : Transaction::INVALID_ID;
     }
 
-    const auto* expense = dynamic_cast<const Expense*>(&transaction);
-    return expense ? expense->getExpenseCategoryId() : Transaction::INVALID_ID;
+    if (type == TransactionType::EXPENSE) {
+        const Expense* expense = dynamic_cast<const Expense*>(&transaction);
+
+        return expense ? expense->getExpenseCategoryId() : Transaction::INVALID_ID;
+    }
+
+    return Transaction::INVALID_ID;
 }
 
 bool addBreakdownAmount(DynamicArray<BreakdownResult>& totals, int id, long long amount) {
