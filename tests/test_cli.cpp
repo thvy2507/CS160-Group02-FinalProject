@@ -562,7 +562,7 @@ bool testTransactionEditDeleteInsufficientBalance() {
 
     passed &= expectContains(output, "Unable to update transaction.", "Reject unaffordable expense update");
     passed &= expectContains(output, "Unable to delete transaction.", "Reject income deletion with insufficient balance");
-    
+
     passed &= expectContains(output,
                              "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 120000 VND | Food",
                              "Preserve expense after failed update");
@@ -574,6 +574,64 @@ bool testTransactionEditDeleteInsufficientBalance() {
     passed &= expectContains(output,
                              "ID: 1 | Name: Cash | Balance: 30000",
                              "Preserve balance after failed operations");
+
+    return passed;
+}
+
+bool testDashboardIntegration() {
+    const std::string input =
+        "6\n"
+        "4\n1\nCash\n100000\n0\n"
+        "4\n1\nBank\n200000\n0\n"
+        "6\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output, "6. Dashboard", "Dashboard menu option");
+
+    passed &= expectContains(output,
+        "=== DASHBOARD ===\n"
+        "Total balance: 0 VND\n"
+        "No wallets available.",
+        "Display empty dashboard");
+
+    passed &= expectContains(output, "Total balance: 300,000 VND", "Display total wallet balance");
+    passed &= expectContains(output, "100,000 VND | Cash", "Display cash wallet");
+    passed &= expectContains(output, "200,000 VND | Bank", "Display bank wallet");
+
+    return passed;
+}
+
+bool testStatisticsIntegration() {
+    const std::string input =
+        "4\n1\nCash\n100000\n0\n"
+        "1\n5\n1\nSalary\n0\n"
+        "2\n5\n1\nFood\n0\n"
+        "1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
+        "2\n1\n1\n20000\n02/11/2026\nFood\n0\n"
+        "3\n"
+        "3\n2026\n"
+        "4\n2026\n"
+        "5\n2026\n"
+        "0\n"
+        "6\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output,
+        "Year: 2026\n"
+        "Total Income: 50,000 VND\n"
+        "Total Expense: 20,000 VND\n"
+        "Net Balance: 30,000 VND",
+        "Access annual overview from main menu");
+
+    passed &= expectContains(output, "Salary (ID 1): 50,000 VND", "Access income breakdown from main menu");
+    passed &= expectContains(output, "Food (ID 1): 20,000 VND", "Access expense breakdown from main menu");
+    passed &= expectContains(output, "Total balance: 130,000 VND", "Dashboard balance after viewing reports");
 
     return passed;
 }
@@ -618,6 +676,12 @@ int main() {
 
     std::cout << "\n--- Transaction Edit/Delete Insufficient Balance ---\n";
     passed &= testTransactionEditDeleteInsufficientBalance();
+
+    std::cout << "\n--- Dashboard Integration ---\n";
+    passed &= testDashboardIntegration();
+
+    std::cout << "\n--- Statistics Integration ---\n";
+    passed &= testStatisticsIntegration();
 
     if (!passed) {
         std::cout << "\nSome CLI integration tests failed.\n";
