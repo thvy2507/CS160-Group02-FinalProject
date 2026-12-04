@@ -78,25 +78,22 @@ void printTotals(const StatisticsResult& result) {
 }
 
 template <typename Record>
-std::string breakdownLabel(int id, const DynamicArray<Record>* records) {
+std::string breakdownLabel(int id, const Record* record, bool hasManager) {
     const std::string idLabel = "ID " + std::to_string(id);
-    if (records == nullptr) {
+
+    if (!hasManager) {
         return idLabel;
     }
 
-    // The stored list includes records that were soft-deleted.
-    for (int i = 0; i < records->getSize(); ++i) {
-        const Record& record = (*records)[i];
-        if (record.getId() == id) {
-            return record.getName() + " (" + idLabel + ")";
-        }
+    if (record == nullptr) {
+        return "Unknown (" + idLabel + ")";
     }
-    return "Unknown (" + idLabel + ")";
+
+    return record->getName() + " (" + idLabel + ")";
 }
 
-template <typename Record>
-void printBreakdown(const DynamicArray<BreakdownResult>& rows,
-                    const DynamicArray<Record>* records) {
+template <typename Manager, typename Lookup>
+void printBreakdown(const DynamicArray<BreakdownResult>& rows, const Manager* manager, Lookup lookup) {
     if (rows.empty()) {
         std::cout << "No matching transactions.\n";
         return;
@@ -104,8 +101,10 @@ void printBreakdown(const DynamicArray<BreakdownResult>& rows,
 
     for (int i = 0; i < rows.getSize(); ++i) {
         const BreakdownResult& row = rows[i];
-        std::cout << breakdownLabel(row.id, records) << ": "
-                  << formatAmount(row.amount) << '\n';
+        const auto* record = manager ? (manager->*lookup)(row.id) : nullptr;
+
+        std::cout << breakdownLabel(row.id, record, manager != nullptr)
+                  << ": " << formatAmount(row.amount) << '\n';
     }
 }
 
@@ -342,10 +341,10 @@ bool StatisticsMenu::showBreakdown(const TransactionManager& transactions,
 
     if (isIncome) {
         std::cout << "\n=== INCOME BY SOURCE ===\n";
-        printBreakdown(rows, sources ? &sources->getAllIncomeSources() : nullptr);
+        printBreakdown(rows, sources, &IncomeSourceManager::getStoredIncomeSourceById);
     } else {
         std::cout << "\n=== EXPENSES BY CATEGORY ===\n";
-        printBreakdown(rows, categories ? &categories->getAllExpenseCategories() : nullptr);
+        printBreakdown(rows, categories, &ExpenseCategoryManager::getStoredExpenseCategoryById);
     }
     return true;
 }
