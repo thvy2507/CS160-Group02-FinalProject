@@ -212,6 +212,30 @@ void testEditOverflow() {
     std::cout << "PASS: Edit that would overflow is rejected\n";
 }
 
+void testEditIntermediateOverflow() {
+    WalletManager wallets;
+    IncomeSourceManager sources;
+    ExpenseCategoryManager categories;
+    TransactionManager transactions(&wallets, &sources, &categories);
+
+    const Money maxMoney = std::numeric_limits<Money>::max();
+    const int walletId = wallets.addWallet("Cash", maxMoney - 1000);
+    const int sourceId = sources.addIncomeSource("Salary");
+
+    Income income(0, Date(1, 3, 2026), 1000, "Income", walletId, sourceId);
+
+    assert(transactions.addIncome(income));
+    assert(wallets.getWalletBalance(walletId) == maxMoney);
+
+    Income updated(0, Date(1, 3, 2026), 500, "Edited income", walletId, sourceId);
+
+    assert(transactions.editIncome(1, updated));
+    assert(wallets.getWalletBalance(walletId) == maxMoney - 500);
+    assert(transactions.getTransactionById(1)->getAmount() == 500);
+
+    std::cout << "PASS: Edit with intermediate overflow but valid final balance\n";
+}
+
 void testEditInvalidValues() {
     EditTestContext context;
     const int incomeId = context.addIncome(context.cashId, 3000);   // Cash 13000
@@ -358,6 +382,7 @@ int main() {
     testEditExpenseInsufficientBalance();
     testEditIncomeAlreadySpent();
     testEditOverflow();
+    testEditIntermediateOverflow();
     testEditInvalidValues();
     testDeletedWalletTransactions();
     testDeleteTransaction();
