@@ -58,6 +58,52 @@ namespace {
         return true;
     }
 
+    bool checkedAddMoney(Money value, Money delta, Money& result) {
+        const Money maxMoney = std::numeric_limits<Money>::max();
+        const Money minMoney = std::numeric_limits<Money>::min();
+
+        if ((delta > 0 && value > maxMoney - delta) || (delta < 0 && value < minMoney - delta)) {
+            return false;
+        }
+
+        result = value + delta;
+        return true;
+    }
+
+    bool calculateFinalBalance(Money current, Money firstDelta, Money secondDelta, Money& result) {
+        if ((firstDelta > 0 && secondDelta < 0) || (firstDelta < 0 && secondDelta > 0)) {
+            return checkedAddMoney(current, firstDelta + secondDelta, result) && result >= 0;
+        }
+
+        return checkedAddMoney(current, firstDelta, result)
+            && checkedAddMoney(result, secondDelta, result)
+            && result >= 0;
+    }
+
+    bool isValidTotalBalance(const DynamicArray<Wallet>& wallets, int firstIndex, Money firstBalance, int secondIndex, Money secondBalance) {
+        Money total = 0;
+
+        for (int i = 0; i < wallets.getSize(); ++i) {
+            if (wallets[i].isDeleted()) {
+                continue;
+            }
+
+            Money balance = wallets[i].getBalance();
+
+            if (i == firstIndex) {
+                balance = firstBalance;
+            } else if (i == secondIndex) {
+                balance = secondBalance;
+            }
+
+            if (!checkedAddMoney(total, balance, total)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
 } // namespace
 
 WalletManager::WalletManager() : m_wallets(), m_nextId(1) {}
@@ -224,8 +270,55 @@ bool WalletManager::adjustBalance(int walletId, Money delta) {
     return true;
 }
 
-bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
+bool WalletManager::applyBalanceChanges(int firstWalletId, Money firstDelta,
+                                        int secondWalletId, Money secondDelta) {
+    const int firstIndex = findIndexById(firstWalletId);
+    int secondIndex = -1;
 
+    if (firstIndex == -1) {
+        return false;
+    }
+
+    if (secondWalletId != Wallet::INVALID_ID) {
+        secondIndex = findIndexById(secondWalletId);
+        if (secondIndex == -1) {
+            return false;
+        }
+    } else if (secondDelta != 0) {
+        return false;
+    }
+
+    const bool sameWallet = firstIndex == secondIndex;
+    Money firstBalance = 0;
+    Money secondBalance = 0;
+
+    if (!calculateFinalBalance(m_wallets[firstIndex].getBalance(),
+                               firstDelta, sameWallet ? secondDelta : 0,
+                               firstBalance)) {
+        return false;
+    }
+
+    if (secondIndex != -1 && !sameWallet &&
+        !calculateFinalBalance(m_wallets[secondIndex].getBalance(),
+                               secondDelta, 0, secondBalance)) {
+        return false;
+    }
+
+    if (!isValidTotalBalance(m_wallets, firstIndex, firstBalance,
+                             secondIndex, secondBalance)) {
+        return false;
+    }
+
+    m_wallets[firstIndex].setBalance(firstBalance);
+
+    if (secondIndex != -1 && !sameWallet) {
+        m_wallets[secondIndex].setBalance(secondBalance);
+    }
+
+    return true;
+}
+
+bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
     if (recordFilePath == namePoolPath) {
         return false;
     }
@@ -243,10 +336,10 @@ bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std:
     if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
         !BinaryIO::getFileSize(namePool, poolSize) ||
         !BinaryIO::readHeader(recordFile, header) ||
-        !BinaryIO::validateHeader(
-            header, BinaryIO::WALLET_MAGIC,
-            BinaryIO::WALLET_RECORD_SIZE, recordFileSize,
-            std::numeric_limits<int>::max() - 1) ||
+        !BinaryIO::validateHeader(header, BinaryIO::WALLET_MAGIC,
+                                  BinaryIO::WALLET_RECORD_SIZE, recordFileSize,
+                                  std::numeric_limits<int>::max() - 1
+                                  ) ||
         poolSize > std::numeric_limits<uint32_t>::max()) {
         return false;
     }
@@ -268,8 +361,7 @@ bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std:
         }
 
         if (record.isDeleted == 0) {
-            if ((record.balance > 0 &&
-                 totalBalance > std::numeric_limits<Money>::max() - record.balance) ||
+            if ((record.balance > 0 && totalBalance > std::numeric_limits<Money>::max() - record.balance) ||
                 (record.balance < 0 && totalBalance < std::numeric_limits<Money>::min() - record.balance)) {
                 return false;
             }
