@@ -607,10 +607,10 @@ bool testDashboardIntegration() {
 bool testStatisticsIntegration() {
     const std::string input =
         "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n"
-        "2\n5\n1\nFood\n0\n"
-        "1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
-        "2\n1\n1\n20000\n02/11/2026\nFood\n0\n"
+        "1\n5\n1\nSalary\n0\n0\n"
+        "2\n5\n1\nFood\n0\n0\n"
+        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
+        "2\n1\n1\n1\n20000\n02/11/2026\nFood\n0\n"
         "3\n"
         "3\n2026\n"
         "4\n2026\n"
