@@ -13,6 +13,7 @@
 #include <string>
 
 #include "core/PersistenceManager.h"
+#include "ui/Dashboard.h"
 #include "ui/StatisticsMenu.h"
 
 // Constructors
@@ -25,19 +26,12 @@ FinanceManager::~FinanceManager() {
 
 // Application Control
 void FinanceManager::run() {
-    while (true) {
-        displayMenu();
+    StatisticsMenu menu;
 
-        int choice;
-
-        if (!readInt("Choose an option: ", choice)) {
-            return;
-        }
-
-        if (!handleChoice(choice)) {
-            return;
-        }
-    }
+    menu.run(m_data->transactionManager,
+             m_data->walletManager,
+             m_data->incomeSourceManager,
+             m_data->expenseCategoryManager);
 }
 
 bool FinanceManager::runWithPersistence(const std::string& dataDirectory) {
@@ -324,6 +318,7 @@ void FinanceManager::displayMenu() const {
     std::cout << "3. Reports and Statistics\n";
     std::cout << "4. Wallet Management\n";
     std::cout << "5. Recurring Transactions\n";
+    std::cout << "6. Dashboard\n";
     std::cout << "0. Exit\n";
 }
 
@@ -352,6 +347,16 @@ bool FinanceManager::handleChoice(int choice) {
         case 5:
             runRecurringMenu();
             return true;
+
+        case 6: {
+            Dashboard dashboard;
+
+            if (!dashboard.show(m_data->walletManager.getAllWallets())) {
+                std::cout << "Unable to display dashboard.\n";
+            }
+
+            return true;
+        }
 
         default:
             std::cout << "Invalid option. Please try again.\n";
