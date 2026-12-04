@@ -209,6 +209,16 @@ std::string WalletManager::getWalletName(int walletId) const {
 
 const DynamicArray<Wallet>& WalletManager::getAllWallets() const { return m_wallets; }
 
+int WalletManager::getActiveWalletCount() const {
+    int count = 0;
+
+    for (int i = 0; i < m_wallets.getSize(); ++i) {
+        if (!m_wallets[i].isDeleted()) ++count;
+    }
+
+    return count;
+}
+
 const Wallet* WalletManager::getStoredWalletById(int walletId) const {
     for (int i = 0; i < m_wallets.getSize(); ++i) {
         if (m_wallets[i].getId() == walletId) {
