@@ -52,33 +52,15 @@ bool hasValidCommonFields(const Transaction& transaction,
 // The three functions below also search deleted wallets / sources / categories,
 // because old transactions may still point to something that was deleted
 bool walletIdKnown(const WalletManager* walletManager, int id) {
-    const DynamicArray<Wallet>& wallets = walletManager->getAllWallets();
-    for (int i = 0; i < wallets.size(); ++i) {
-        if (wallets[i].getId() == id) {
-            return true;
-        }
-    }
-    return false;
+    return walletManager->getStoredWalletById(id) != nullptr;
 }
 
 bool incomeSourceIdKnown(const IncomeSourceManager* sourceManager, int id) {
-    const DynamicArray<IncomeSource>& sources = sourceManager->getAllIncomeSources();
-    for (int i = 0; i < sources.size(); ++i) {
-        if (sources[i].getId() == id) {
-            return true;
-        }
-    }
-    return false;
+    return sourceManager->getStoredIncomeSourceById(id) != nullptr;
 }
 
 bool expenseCategoryIdKnown(const ExpenseCategoryManager* categoryManager, int id) {
-    const DynamicArray<ExpenseCategory>& categories = categoryManager->getAllExpenseCategories();
-    for (int i = 0; i < categories.size(); ++i) {
-        if (categories[i].getId() == id) {
-            return true;
-        }
-    }
-    return false;
+    return categoryManager->getStoredExpenseCategoryById(id) != nullptr;
 }
 
 // Output Helpers
@@ -97,49 +79,20 @@ void printTransaction(const Transaction& transaction) {
 }
 
 // Wallet Balance Helpers
-
-// Adds the effect of a transaction to its wallet (income: deposit, expense: withdraw)
-bool applyToWallet(WalletManager* walletManager, const Transaction& transaction) {
-    if (transaction.getType() == TransactionType::INCOME) {
-        return walletManager->deposit(transaction.getWalletId(), transaction.getAmount());
-    }
-    return walletManager->withdraw(transaction.getWalletId(), transaction.getAmount());
+Money getBalanceDelta(const Transaction& transaction) {
+    return transaction.getType() == TransactionType::INCOME ?
+           transaction.getAmount() : -transaction.getAmount();
 }
 
-// Removes the effect of a transaction from its wallet (income: withdraw, expense: deposit)
 bool undoOnWallet(WalletManager* walletManager, const Transaction& transaction) {
-    if (transaction.getType() == TransactionType::INCOME) {
-        return walletManager->withdraw(transaction.getWalletId(), transaction.getAmount());
-    }
-    return walletManager->deposit(transaction.getWalletId(), transaction.getAmount());
+    return walletManager->applyBalanceChanges(transaction.getWalletId(), -getBalanceDelta(transaction));
 }
 
-// Replaces the wallet effect of oldTransaction with the effect of newTransaction.
-// The deposit is always done first, so a change is not rejected when the
-// final balance would be fine. If the second step fails, the first step is
-// reversed, so the wallets stay exactly as they were.
-bool changeWalletBalance(WalletManager* walletManager,
-                         const Transaction& oldTransaction,
-                         const Transaction& newTransaction) {
-    if (newTransaction.getType() == TransactionType::INCOME) {
-        if (!applyToWallet(walletManager, newTransaction)) {
-            return false;
-        }
-        if (!undoOnWallet(walletManager, oldTransaction)) {
-            undoOnWallet(walletManager, newTransaction);
-            return false;
-        }
-        return true;
-    }
-
-    if (!undoOnWallet(walletManager, oldTransaction)) {
-        return false;
-    }
-    if (!applyToWallet(walletManager, newTransaction)) {
-        applyToWallet(walletManager, oldTransaction);
-        return false;
-    }
-    return true;
+bool changeWalletBalance(WalletManager* walletManager, const Transaction& oldTransaction, const Transaction& newTransaction) {
+    return walletManager->applyBalanceChanges(oldTransaction.getWalletId(),
+                                              -getBalanceDelta(oldTransaction),
+                                              newTransaction.getWalletId(),
+                                              getBalanceDelta(newTransaction));
 }
 
 // Binary Helpers

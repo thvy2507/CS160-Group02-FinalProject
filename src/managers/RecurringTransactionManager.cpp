@@ -261,33 +261,15 @@ const uint32_t MAX_RECORD_COUNT = static_cast<uint32_t>(MAX_STORED_ID);
 // The three functions below also search deleted wallets / sources / categories,
 // because old schedules may still point to something that was deleted
 bool walletIdKnown(const WalletManager* walletManager, int id) {
-    const DynamicArray<Wallet>& wallets = walletManager->getAllWallets();
-    for (int i = 0; i < wallets.size(); ++i) {
-        if (wallets[i].getId() == id) {
-            return true;
-        }
-    }
-    return false;
+    return walletManager->getStoredWalletById(id) != nullptr;
 }
 
 bool incomeSourceIdKnown(const IncomeSourceManager* sourceManager, int id) {
-    const DynamicArray<IncomeSource>& sources = sourceManager->getAllIncomeSources();
-    for (int i = 0; i < sources.size(); ++i) {
-        if (sources[i].getId() == id) {
-            return true;
-        }
-    }
-    return false;
+    return sourceManager->getStoredIncomeSourceById(id) != nullptr;
 }
 
 bool expenseCategoryIdKnown(const ExpenseCategoryManager* categoryManager, int id) {
-    const DynamicArray<ExpenseCategory>& categories = categoryManager->getAllExpenseCategories();
-    for (int i = 0; i < categories.size(); ++i) {
-        if (categories[i].getId() == id) {
-            return true;
-        }
-    }
-    return false;
+    return categoryManager->getStoredExpenseCategoryById(id) != nullptr;
 }
 
 bool containsId(const DynamicArray<RecurringTransaction>& recurringTransactions, int id) {
