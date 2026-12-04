@@ -145,7 +145,7 @@ void testExitSaveFailure(const fs::path& root) {
 
     assert(success);
 
-    assert(restoredOutput.find("ID: 1 | Name: Cash | Balance: 100000") == std::string::npos);
+    assert(restoredOutput.find("ID: 1 | Name: Cash | Balance: 100000") != std::string::npos);
     assert(restoredOutput.find("Name: Bank") == std::string::npos);
 }
 
