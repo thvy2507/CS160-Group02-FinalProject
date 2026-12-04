@@ -444,9 +444,14 @@ int TransactionManager::getTransactionCount() const {
 
 // Binary File Operations
 
-// Writes the records file and the description pool file (old files are replaced)
+// Writes the records file and the description pool file (old files are replaced).
+// The next ID is saved in the file header, so IDs are not reused after a restart
 bool TransactionManager::saveToBinary(const std::string& recordFilePath,
                                       const std::string& descriptionPoolPath) const {
+    if (recordFilePath == descriptionPoolPath) {
+        return false;
+    }
+
     std::ofstream recordFile(recordFilePath, std::ios::binary | std::ios::trunc);
     std::ofstream poolFile(descriptionPoolPath, std::ios::binary | std::ios::trunc);
     if (!recordFile || !poolFile) {
@@ -455,7 +460,7 @@ bool TransactionManager::saveToBinary(const std::string& recordFilePath,
 
     const uint32_t count = static_cast<uint32_t>(m_transactions.size());
     if (!BinaryIO::writeHeader(recordFile, BinaryIO::TRANSACTION_MAGIC,
-                               BinaryIO::TRANSACTION_RECORD_SIZE, count)) {
+                               BinaryIO::TRANSACTION_RECORD_SIZE, count, m_nextId)) {
         return false;
     }
 
@@ -479,11 +484,12 @@ bool TransactionManager::saveToBinary(const std::string& recordFilePath,
 // Reads everything into a temporary array first. Only when every record is
 // valid, the old transactions are replaced. Wallet balances are never touched
 // here, because the saved balances already include these transactions.
+// The next ID is restored from the file header.
 // Load wallets, income sources and expense categories before calling this.
 bool TransactionManager::loadFromBinary(const std::string& recordFilePath,
                                         const std::string& descriptionPoolPath) {
-    if (m_walletManager == nullptr || m_incomeSourceManager == nullptr ||
-        m_expenseCategoryManager == nullptr) {
+    if (recordFilePath == descriptionPoolPath || m_walletManager == nullptr ||
+        m_incomeSourceManager == nullptr || m_expenseCategoryManager == nullptr) {
         return false;
     }
 
@@ -510,7 +516,7 @@ bool TransactionManager::loadFromBinary(const std::string& recordFilePath,
     }
 
     DynamicArray<Transaction*> loaded;
-    int nextId = FIRST_TRANSACTION_ID;
+    int maxId = 0;
 
     for (uint32_t i = 0; i < header.recordCount; ++i) {
         Transaction* transaction = readTransaction(recordFile, poolFile, poolSize,
@@ -525,15 +531,21 @@ bool TransactionManager::loadFromBinary(const std::string& recordFilePath,
         }
 
         loaded.add(transaction);
-        if (transaction->getId() >= nextId) {
-            nextId = transaction->getId() + 1;
+        if (transaction->getId() > maxId) {
+            maxId = transaction->getId();
         }
+    }
+
+    // The saved next ID must be bigger than every stored ID
+    if (header.nextId <= maxId) {
+        deleteAll(loaded);
+        return false;
     }
 
     // Everything is valid, so replace the old data
     deleteAll(m_transactions);
     m_transactions = loaded;
-    m_nextId = nextId;
+    m_nextId = header.nextId;
     return true;
 }
 
