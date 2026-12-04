@@ -26,12 +26,19 @@ FinanceManager::~FinanceManager() {
 
 // Application Control
 void FinanceManager::run() {
-    StatisticsMenu menu;
+    while (true) {
+        displayMenu();
 
-    menu.run(m_data->transactionManager,
-             m_data->walletManager,
-             m_data->incomeSourceManager,
-             m_data->expenseCategoryManager);
+        int choice;
+
+        if (!readInt("Choose an option: ", choice)) {
+            return;
+        }
+
+        if (!handleChoice(choice)) {
+            return;
+        }
+    }
 }
 
 bool FinanceManager::runWithPersistence(const std::string& dataDirectory) {
@@ -655,7 +662,10 @@ void FinanceManager::runExpenseCategoryMenu() {
 
 void FinanceManager::runStatisticsMenu() const {
     StatisticsMenu menu;
-    menu.run(m_data->transactionManager, m_data->walletManager);
+    menu.run(m_data->transactionManager,
+             m_data->walletManager,
+             m_data->incomeSourceManager,
+             m_data->expenseCategoryManager);
 }
 
 void FinanceManager::runWalletMenu() {
