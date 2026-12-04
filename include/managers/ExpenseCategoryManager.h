@@ -16,9 +16,9 @@ public:
     ExpenseCategoryManager();
     ~ExpenseCategoryManager() = default;
 
-    int addExpenseCategory(const std::string& name, const std::string& recordPath = "", const std::string& poolPath = "");
-    bool editExpenseCategory(int categoryId, const std::string& newName, const std::string& recordPath = "", const std::string& poolPath = "");
-    bool deleteExpenseCategory(int categoryId, const std::string& recordPath = "");
+    int addExpenseCategory(const std::string& name);
+    bool editExpenseCategory(int categoryId, const std::string& newName);
+    bool deleteExpenseCategory(int categoryId);
     void viewAllExpenseCategories() const;
 
     bool exists(int categoryId) const;
@@ -27,6 +27,8 @@ public:
     ExpenseCategory* getExpenseCategoryById(int categoryId);
     const ExpenseCategory* getExpenseCategoryById(int categoryId) const;
     std::string getExpenseCategoryName(int categoryId) const;
+    const ExpenseCategory* getHistoricalExpenseCategory(int categoryId) const;
+
     const DynamicArray<ExpenseCategory>& getAllExpenseCategories() const;
     int getActiveCount() const;
 
@@ -34,7 +36,6 @@ public:
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
 
 private:
-    bool updateRecordInFile(int index, const std::string& recordPath) const;
     DynamicArray<ExpenseCategory> m_categories;
     int m_nextId;
 };

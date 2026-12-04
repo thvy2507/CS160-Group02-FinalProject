@@ -16,9 +16,9 @@ public:
     IncomeSourceManager();
     ~IncomeSourceManager() = default;
 
-    int addIncomeSource(const std::string& name, const std::string& recordPath = "", const std::string& poolPath = "");
-    bool editIncomeSource(int sourceId, const std::string& newName, const std::string& recordPath = "", const std::string& poolPath = "");
-    bool deleteIncomeSource(int sourceId, const std::string& recordPath = "");
+    int addIncomeSource(const std::string& name);
+    bool editIncomeSource(int sourceId, const std::string& newName);
+    bool deleteIncomeSource(int sourceId);
     void viewAllIncomeSources() const;
 
     bool exists(int sourceId) const;
@@ -27,6 +27,8 @@ public:
     IncomeSource* getIncomeSourceById(int sourceId);
     const IncomeSource* getIncomeSourceById(int sourceId) const;
     std::string getIncomeSourceName(int sourceId) const;
+    const IncomeSource* getHistoricalIncomeSource(int sourceId) const;
+
     const DynamicArray<IncomeSource>& getAllIncomeSources() const;
     int getActiveCount() const;
 
@@ -34,7 +36,6 @@ public:
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
 
 private:
-    bool updateRecordInFile(int index, const std::string& recordPath) const;
     DynamicArray<IncomeSource> m_sources;
     int m_nextId;
 };

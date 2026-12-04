@@ -16,9 +16,9 @@ public:
     WalletManager();
     ~WalletManager() = default;
 
-    int addWallet(const std::string& name, Money initialBalance, const std::string& recordPath = "", const std::string& poolPath = "");
-    bool editWalletName(int walletId, const std::string& newName, const std::string& recordPath = "", const std::string& poolPath = "");
-    bool deleteWallet(int walletId, const std::string& recordPath = "");
+    int addWallet(const std::string& name, Money initialBalance = 0);
+    bool editWalletName(int walletId, const std::string& newName);
+    bool deleteWallet(int walletId);
     void viewAllWallets() const;
 
     bool exists(int walletId) const;
@@ -27,6 +27,8 @@ public:
     Wallet* getWalletById(int walletId);
     const Wallet* getWalletById(int walletId) const;
     std::string getWalletName(int walletId) const;
+    const Wallet* getHistoricalWallet(int walletId) const;
+
     const DynamicArray<Wallet>& getAllWallets() const;
     int getActiveWalletCount() const;
 
@@ -34,16 +36,15 @@ public:
     Money getTotalBalance() const;
     bool canWithdraw(int walletId, Money amount, bool allowNegative = false) const;
     
-    bool deposit(int walletId, Money amount, const std::string& recordPath = "");
-    bool withdraw(int walletId, Money amount, bool allowNegative = false, const std::string& recordPath = "");
-    bool adjustBalance(int walletId, Money delta, const std::string& recordPath = "");
+    bool deposit(int walletId, Money amount);
+    bool withdraw(int walletId, Money amount, bool allowNegative = false);
+    bool adjustBalance(int walletId, Money delta);
+    bool applyBalanceChanges(int walletId, Money delta);
 
     bool loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath);
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
 
 private:
-    bool updateRecordInFile(int index, const std::string& recordPath) const;
-
     DynamicArray<Wallet> m_wallets;
     int m_nextId;
 };

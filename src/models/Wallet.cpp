@@ -44,17 +44,3 @@ bool Wallet::adjustBalance(Money delta) {
     m_balance += delta; 
     return true;
 }
-
-WalletRecord Wallet::toRecord(uint32_t nameOffset, uint32_t nameLength) const {
-    WalletRecord record{};
-    record.id = static_cast<int32_t>(m_id);
-    record.nameOffset = nameOffset;
-    record.nameLength = nameLength;
-    record.initialBalance = m_initialBalance;
-    record.balance = m_balance;
-    record.isDeleted = static_cast<uint8_t>(m_isDeleted ? 1 : 0);
-    return record;
-}
-Wallet Wallet::fromRecord(const WalletRecord& record, const std::string& resolvedName) {
-    return Wallet(static_cast<int>(record.id), resolvedName, record.initialBalance, record.balance, record.isDeleted != 0);
-}

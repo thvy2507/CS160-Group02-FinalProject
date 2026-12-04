@@ -1,23 +1,13 @@
 /**
  * @file ExpenseCategory.h
  * @author TV2
- * @brief ExpenseCategory model and binary record definition
+ * @brief ExpenseCategory model definition
  */
 #ifndef MODELS_EXPENSE_CATEGORY_H
 #define MODELS_EXPENSE_CATEGORY_H
 
 #include <cstdint>
 #include <string>
-#include <type_traits>
-
-struct ExpenseCategoryRecord {
-    int32_t id;
-    uint32_t nameOffset;
-    uint32_t nameLength;
-    uint8_t isDeleted;
-};
-
-static_assert(std::is_trivially_copyable_v<ExpenseCategoryRecord>, "Must be trivially copyable");
 
 class ExpenseCategory {
 public:
@@ -32,9 +22,6 @@ public:
 
     bool setName(const std::string& name);
     void setDeleted(bool deleted);
-
-    ExpenseCategoryRecord toRecord(uint32_t nameOffset, uint32_t nameLength) const;
-    static ExpenseCategory fromRecord(const ExpenseCategoryRecord& record, const std::string& resolvedName);
 
 private:
     int m_id;
