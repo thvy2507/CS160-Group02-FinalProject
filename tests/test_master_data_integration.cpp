@@ -1,137 +1,162 @@
 /**
- * @file test_annual_statistics.cpp
- * @author TV4
- * @brief Tests yearly totals, year selection, and error handling.
+ * @file test_master_data_integration.cpp
+ * @author TV1
+ * @brief Tests shared APIs required for application integration.
  */
 
+#include <cassert>
 #include <iostream>
 #include <limits>
 
-#include "core/Date.h"
-#include "core/DynamicArray.h"
-#include "managers/ExpenseCategoryManager.h"
-#include "managers/IncomeSourceManager.h"
-#include "managers/TransactionManager.h"
 #include "managers/WalletManager.h"
-#include "models/Expense.h"
-#include "models/Income.h"
-#include "statistics/StatisticsManager.h"
+#include "managers/IncomeSourceManager.h"
+#include "managers/ExpenseCategoryManager.h"
 
-namespace {
-
-struct TestData {
+void testHistoricalLookup() {
     WalletManager wallets;
     IncomeSourceManager sources;
     ExpenseCategoryManager categories;
-    TransactionManager transactions{&wallets, &sources, &categories};
-    StatisticsManager statistics;
-};
 
-bool check(bool passed, const char* name) {
-    std::cout << (passed ? "PASS: " : "FAIL: ") << name << '\n';
-    return passed;
+    int walletId = wallets.addWallet("Cash", 100);
+    int sourceId = sources.addIncomeSource("Salary");
+    int categoryId = categories.addExpenseCategory("Food");
+
+    assert(wallets.getStoredWalletById(walletId) != nullptr);
+    assert(sources.getStoredIncomeSourceById(sourceId) != nullptr);
+    assert(categories.getStoredExpenseCategoryById(categoryId) != nullptr);
+
+    assert(wallets.deleteWallet(walletId));
+    assert(sources.deleteIncomeSource(sourceId));
+    assert(categories.deleteExpenseCategory(categoryId));
+
+    assert(wallets.getWalletById(walletId) == nullptr);
+    assert(sources.getIncomeSourceById(sourceId) == nullptr);
+    assert(categories.getExpenseCategoryById(categoryId) == nullptr);
+
+    assert(wallets.getStoredWalletById(walletId)->isDeleted());
+    assert(sources.getStoredIncomeSourceById(sourceId)->isDeleted());
+    assert(categories.getStoredExpenseCategoryById(categoryId)->isDeleted());
+
+    assert(wallets.getStoredWalletById(999) == nullptr);
+    assert(sources.getStoredIncomeSourceById(999) == nullptr);
+    assert(categories.getStoredExpenseCategoryById(999) == nullptr);
+
+    std::cout << "PASS: Historical master data lookup\n";
 }
 
-bool matches(const AnnualResult& row, int year, StatisticsResult expected) {
-    return row.year == year
-        && row.summary.totalIncome == expected.totalIncome
-        && row.summary.totalExpense == expected.totalExpense
-        && row.summary.netBalance == expected.netBalance;
+void testSingleWalletChanges() {
+    WalletManager wallets;
+    int id = wallets.addWallet("Cash", 100);
+
+    assert(wallets.applyBalanceChanges(id, 50));
+    assert(wallets.getWalletBalance(id) == 150);
+
+    assert(wallets.applyBalanceChanges(id, -50));
+    assert(wallets.getWalletBalance(id) == 100);
+
+    assert(!wallets.applyBalanceChanges(id, -101));
+    assert(wallets.getWalletBalance(id) == 100);
+
+    std::cout << "PASS: Single wallet balance changes\n";
 }
 
-bool testAnnualTotals() {
-    TestData data;
-    DynamicArray<int> years;
-    DynamicArray<AnnualResult> result;
-    years.add(2026);
+void testSameWalletChanges() {
+    WalletManager wallets;
+    int id = wallets.addWallet("Cash", 100);
 
-    if (!check(data.statistics.calculateAnnualOverview(data.transactions, years, result)
-               && result.getSize() == 1 && matches(result[0], 2026, {0, 0, 0}),
-               "Empty dataset returns zero totals")) {
-        return false;
-    }
+    assert(wallets.applyBalanceChanges(id, -200, id, 150));
+    assert(wallets.getWalletBalance(id) == 50);
 
-    const int wallet = data.wallets.addWallet("Cash", 1000);
-    const int source = data.sources.addIncomeSource("Salary");
-    const int category = data.categories.addExpenseCategory("Food");
-    const bool ready =
-        data.transactions.addIncome(Income(0, Date(31, 12, 2025), 100, "", wallet, source))
-        && data.transactions.addIncome(Income(0, Date(1, 1, 2026), 500, "", wallet, source))
-        && data.transactions.addExpense(Expense(0, Date(31, 12, 2026), 600, "", wallet, category));
-    if (!ready) {
-        return check(false, "Set up sample transactions");
-    }
+    assert(!wallets.applyBalanceChanges(id, -100, id, 20));
+    assert(wallets.getWalletBalance(id) == 50);
 
-    const auto balanceBefore = data.wallets.getWalletBalance(wallet);
-    const int countBefore = data.transactions.getTransactionCount();
-    bool passed = check(data.statistics.calculateAnnualOverview(data.transactions, years, result)
-                        && result.getSize() == 1 && matches(result[0], 2026, {500, 600, -100}),
-                        "Single year includes both date boundaries");
-
-    years.add(2027);
-    years.add(2025);
-    years.add(2026);
-    passed &= check(data.statistics.calculateAnnualOverview(data.transactions, years, result)
-                     && result.getSize() == 3
-                     && matches(result[0], 2025, {100, 0, 100})
-                     && matches(result[1], 2026, {500, 600, -100})
-                     && matches(result[2], 2027, {0, 0, 0}),
-                     "Multiple years are sorted and deduplicated");
-
-    passed &= check(data.transactions.getTransactionCount() == countBefore
-                     && data.wallets.getWalletBalance(wallet) == balanceBefore,
-                     "Statistics preserve transactions and wallet balance");
-    return passed;
+    std::cout << "PASS: Same wallet net balance changes\n";
 }
 
-bool testInvalidYears() {
-    TestData data;
-    DynamicArray<int> years;
-    DynamicArray<AnnualResult> result;
-    result.add({2024, {70, 30, 40}});
+void testDifferentWalletChanges() {
+    WalletManager wallets;
+    int first = wallets.addWallet("Cash", 100);
+    int second = wallets.addWallet("Bank", 200);
 
-    bool passed = check(!data.statistics.calculateAnnualOverview(data.transactions, years, result)
-                        && result.getSize() == 1 && matches(result[0], 2024, {70, 30, 40}),
-                        "Empty selection preserves the previous result");
+    assert(wallets.applyBalanceChanges(first, -50, second, 50));
+    assert(wallets.getWalletBalance(first) == 50);
+    assert(wallets.getWalletBalance(second) == 250);
 
-    years.add(2025);
-    years.add(0);
-    passed &= check(!data.statistics.calculateAnnualOverview(data.transactions, years, result)
-                     && result.getSize() == 1 && matches(result[0], 2024, {70, 30, 40}),
-                     "Invalid year preserves the previous result");
-    return passed;
+    assert(!wallets.applyBalanceChanges(first, 100, second, -251));
+    assert(wallets.getWalletBalance(first) == 50);
+    assert(wallets.getWalletBalance(second) == 250);
+
+    std::cout << "PASS: Atomic changes across two wallets\n";
 }
 
-bool testAnnualOverflow() {
-    TestData data;
-    const int wallet = data.wallets.addWallet("Cash");
-    const int source = data.sources.addIncomeSource("Salary");
-    const int category = data.categories.addExpenseCategory("Food");
-    const Money MAX_AMOUNT = std::numeric_limits<Money>::max();
+void testInvalidReferences() {
+    WalletManager wallets;
+    int first = wallets.addWallet("Cash", 100);
+    int second = wallets.addWallet("Bank", 200);
 
-    const bool ready =
-        data.transactions.addIncome(Income(0, Date(1, 1, 2026), MAX_AMOUNT, "", wallet, source))
-        && data.transactions.addExpense(Expense(0, Date(2, 1, 2026), MAX_AMOUNT, "", wallet, category))
-        && data.transactions.addIncome(Income(0, Date(3, 1, 2026), 1, "", wallet, source));
-    if (!ready) {
-        return check(false, "Set up overflow transactions");
-    }
+    assert(!wallets.applyBalanceChanges(999, 10));
+    assert(!wallets.applyBalanceChanges(first, 10, 999, 20));
+    assert(!wallets.applyBalanceChanges(first, 10, 0, 20));
 
-    DynamicArray<int> years;
-    years.add(2025);
-    years.add(2026);
-    DynamicArray<AnnualResult> result;
-    result.add({2024, {70, 30, 40}});
-    return check(!data.statistics.calculateAnnualOverview(data.transactions, years, result)
-                 && result.getSize() == 1 && matches(result[0], 2024, {70, 30, 40}),
-                 "Annual overflow preserves the previous result");
+    assert(wallets.deleteWallet(second));
+    assert(!wallets.applyBalanceChanges(second, 10));
+    assert(!wallets.applyBalanceChanges(first, 10, second, 20));
+
+    assert(wallets.getWalletBalance(first) == 100);
+    assert(wallets.getStoredWalletById(second)->getBalance() == 200);
+
+    std::cout << "PASS: Invalid and deleted wallet references\n";
 }
 
-} // namespace
+void testIndividualOverflow() {
+    WalletManager wallets;
+    const Money maxMoney = std::numeric_limits<Money>::max();
+    const Money minMoney = std::numeric_limits<Money>::min();
+
+    int id = wallets.addWallet("Cash", maxMoney);
+
+    assert(!wallets.applyBalanceChanges(id, 1));
+    assert(wallets.getWalletBalance(id) == maxMoney);
+
+    assert(wallets.applyBalanceChanges(id, 100, id, -100));
+    assert(wallets.getWalletBalance(id) == maxMoney);
+
+    assert(!wallets.applyBalanceChanges(id, minMoney));
+    assert(wallets.getWalletBalance(id) == maxMoney);
+
+    std::cout << "PASS: Individual overflow and net delta validation\n";
+}
+
+void testAggregateOverflow() {
+    WalletManager wallets;
+    const Money maxMoney = std::numeric_limits<Money>::max();
+
+    int first = wallets.addWallet("Cash", maxMoney - 100);
+    int second = wallets.addWallet("Bank", 100);
+
+    assert(!wallets.applyBalanceChanges(second, 1));
+    assert(wallets.getTotalBalance() == maxMoney);
+
+    assert(wallets.applyBalanceChanges(second, 50, first, -50));
+    assert(wallets.getWalletBalance(first) == maxMoney - 150);
+    assert(wallets.getWalletBalance(second) == 150);
+    assert(wallets.getTotalBalance() == maxMoney);
+
+    std::cout << "PASS: Aggregate overflow validation\n";
+}
 
 int main() {
-    const bool totalsPassed = testAnnualTotals();
-    const bool invalidYearsPassed = testInvalidYears();
-    const bool overflowPassed = testAnnualOverflow();
-    return totalsPassed && invalidYearsPassed && overflowPassed ? 0 : 1;
+    std::cout << "===== MASTER DATA INTEGRATION TESTS =====\n\n";
+
+    testHistoricalLookup();
+    testSingleWalletChanges();
+    testSameWalletChanges();
+    testDifferentWalletChanges();
+    testInvalidReferences();
+    testIndividualOverflow();
+    testAggregateOverflow();
+
+    std::cout << "\nAll 7 master data integration test groups passed!\n";
+
+    return 0;
 }
