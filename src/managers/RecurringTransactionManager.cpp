@@ -601,9 +601,14 @@ bool RecurringTransactionManager::generateMonthlyTransactions(
 
 // Binary File Operations
 
-// Writes the records file and the description pool file (old files are replaced)
+// Writes the records file and the description pool file (old files are replaced).
+// The next ID is saved in the file header, so IDs are not reused after a restart
 bool RecurringTransactionManager::saveToBinary(const std::string& recordFilePath,
                                                const std::string& descriptionPoolPath) const {
+    if (recordFilePath == descriptionPoolPath) {
+        return false;
+    }
+
     std::ofstream recordFile(recordFilePath, std::ios::binary | std::ios::trunc);
     std::ofstream poolFile(descriptionPoolPath, std::ios::binary | std::ios::trunc);
     if (!recordFile || !poolFile) {
@@ -612,7 +617,7 @@ bool RecurringTransactionManager::saveToBinary(const std::string& recordFilePath
 
     const uint32_t count = static_cast<uint32_t>(m_recurringTransactions.size());
     if (!BinaryIO::writeHeader(recordFile, BinaryIO::RECURRING_MAGIC,
-                               BinaryIO::RECURRING_RECORD_SIZE, count)) {
+                               BinaryIO::RECURRING_RECORD_SIZE, count, m_nextId)) {
         return false;
     }
 
@@ -635,12 +640,12 @@ bool RecurringTransactionManager::saveToBinary(const std::string& recordFilePath
 
 // Reads everything into a temporary array first. Only when every record is
 // valid, the old schedules are replaced. Nothing is generated here and no
-// wallet balance is changed.
+// wallet balance is changed. The next ID is restored from the file header.
 // Load wallets, income sources and expense categories before calling this.
 bool RecurringTransactionManager::loadFromBinary(const std::string& recordFilePath,
                                                  const std::string& descriptionPoolPath) {
-    if (m_walletManager == nullptr || m_incomeSourceManager == nullptr ||
-        m_expenseCategoryManager == nullptr) {
+    if (recordFilePath == descriptionPoolPath || m_walletManager == nullptr ||
+        m_incomeSourceManager == nullptr || m_expenseCategoryManager == nullptr) {
         return false;
     }
 
@@ -667,7 +672,7 @@ bool RecurringTransactionManager::loadFromBinary(const std::string& recordFilePa
     }
 
     DynamicArray<RecurringTransaction> loaded;
-    int nextId = FIRST_RECURRING_ID;
+    int maxId = 0;
 
     for (uint32_t i = 0; i < header.recordCount; ++i) {
         RecurringTransaction recurring;
@@ -680,14 +685,19 @@ bool RecurringTransactionManager::loadFromBinary(const std::string& recordFilePa
         }
 
         loaded.add(recurring);
-        if (recurring.getId() >= nextId) {
-            nextId = recurring.getId() + 1;
+        if (recurring.getId() > maxId) {
+            maxId = recurring.getId();
         }
+    }
+
+    // The saved next ID must be bigger than every stored ID
+    if (header.nextId <= maxId) {
+        return false;
     }
 
     // Everything is valid, so replace the old data
     m_recurringTransactions = loaded;
-    m_nextId = nextId;
+    m_nextId = header.nextId;
     return true;
 }
 
