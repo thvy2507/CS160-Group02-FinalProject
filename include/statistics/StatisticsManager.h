@@ -1,10 +1,9 @@
 /**
  * @file StatisticsManager.h
- * @author TV4
+ * @author TV4 (Tan)
  * @brief Provides financial reports and statistics.
- * @note Sprint 3 supports date-range summaries for all wallets
- * and individual active wallets.
- * Annual overview and breakdown reports are deferred to later sprints.
+ * @note Supports date-range summaries, wallet summaries,
+ *        annual overviews, and income/expense breakdowns.
  */
 
 #pragma once
@@ -14,6 +13,7 @@ class TransactionManager;
 class Wallet;
 template <typename T> class DynamicArray;
 
+// Result Structures
 struct StatisticsResult {
     long long totalIncome = 0;
     long long totalExpense = 0;
