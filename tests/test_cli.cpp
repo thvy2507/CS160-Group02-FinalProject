@@ -437,6 +437,205 @@ bool testRecurringEndOfInput() {
     return expectContains(output, "Amount (VND): ", "Handle end of input during recurring creation");
 }
 
+bool testTransactionEditDeleteWorkflow() {
+    const std::string input =
+        "4\n1\nCash\n100000\n0\n"
+        "1\n5\n1\nSalary\n0\n"
+        "1\n1\n1\n50000\n01/11/2026\nSalary\n"
+        "3\n1\n1\n1\n80000\n02/11/2026\nUpdated Salary\n"
+        "2\n0\n"
+        "4\n2\n0\n"
+        "2\n5\n1\nFood\n0\n"
+        "1\n1\n1\n30000\n03/11/2026\nFood\n"
+        "3\n2\n1\n1\n40000\n04/11/2026\nUpdated Food\n"
+        "2\n0\n"
+        "4\n2\n0\n"
+        "1\n4\n1\n1\n2\n0\n"
+        "4\n2\n0\n"
+        "2\n4\n2\n1\n2\n0\n"
+        "4\n2\n0\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output, "Transaction updated successfully.", "Update transaction");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Income | 2/11/2026 | Wallet: 1 | 80000 VND | Updated Salary",
+                             "View updated income");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Name: Cash | Balance: 180000",
+                             "Balance after editing income");
+
+    passed &= expectContains(output,
+                             "ID: 2 | Expense | 4/11/2026 | Wallet: 1 | 40000 VND | Updated Food",
+                             "View updated expense");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Name: Cash | Balance: 140000",
+                             "Balance after editing expense");
+
+    passed &= expectContains(output, "Transaction deleted successfully.", "Delete transaction");
+
+    passed &= expectContains(output,
+                             "===== INCOME LIST =====\n"
+                             "No transactions found.",
+                             "Income removed successfully");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Name: Cash | Balance: 60000",
+                             "Balance after deleting income");
+
+    passed &= expectContains(output,
+                             "===== EXPENSE LIST =====\n"
+                             "No transactions found.",
+                             "Expense removed successfully");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Name: Cash | Balance: 100000",
+                             "Restore original wallet balance");
+
+    return passed;
+}
+
+bool testTransactionEditDeleteInvalidInput() {
+    const std::string input =
+        "1\n3\n4\n0\n"
+        "4\n1\nCash\n100000\n0\n"
+        "1\n5\n1\nSalary\n0\n"
+        "1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
+        "2\n5\n1\nFood\n0\n"
+        "1\n1\n1\n30000\n02/11/2026\nFood\n0\n"
+        "1\n"
+        "3\n999\n"
+        "3\n2\n"
+        "4\n2\n"
+        "3\n1\n1\n1\n-5000\n"
+        "4\n1\n0\n"
+        "4\n1\n9\n"
+        "2\n0\n"
+        "2\n2\n0\n"
+        "4\n2\n0\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output, "No transactions found.", "Reject operations on empty transaction list");
+    passed &= expectContains(output, "Transaction not found.", "Reject invalid transaction ID or type");
+    passed &= expectContains(output, "Amount must be greater than zero.", "Reject invalid updated amount");
+    passed &= expectContains(output, "Deletion cancelled.", "Cancel transaction deletion");
+    passed &= expectContains(output, "Invalid option.", "Reject invalid deletion confirmation");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Income | 1/11/2026 | Wallet: 1 | 50000 VND | Salary",
+                             "Preserve original income");
+
+    passed &= expectContains(output,
+                             "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 30000 VND | Food",
+                             "Preserve original expense");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Name: Cash | Balance: 120000",
+                             "Preserve balance after invalid operations");
+
+    return passed;
+}
+
+bool testTransactionEditDeleteInsufficientBalance() {
+    const std::string input =
+        "4\n1\nCash\n100000\n0\n"
+        "1\n5\n1\nSalary\n0\n"
+        "1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
+        "2\n5\n1\nFood\n0\n"
+        "1\n1\n1\n120000\n02/11/2026\nFood\n"
+        "3\n2\n1\n1\n160000\n02/11/2026\nUpdated Food\n"
+        "2\n0\n"
+        "1\n4\n1\n1\n2\n0\n"
+        "4\n2\n0\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output, "Unable to update transaction.", "Reject unaffordable expense update");
+    passed &= expectContains(output, "Unable to delete transaction.", "Reject income deletion with insufficient balance");
+
+    passed &= expectContains(output,
+                             "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 120000 VND | Food",
+                             "Preserve expense after failed update");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Income | 1/11/2026 | Wallet: 1 | 50000 VND | Salary",
+                             "Preserve income after failed deletion");
+
+    passed &= expectContains(output,
+                             "ID: 1 | Name: Cash | Balance: 30000",
+                             "Preserve balance after failed operations");
+
+    return passed;
+}
+
+bool testDashboardIntegration() {
+    const std::string input =
+        "6\n"
+        "4\n1\nCash\n100000\n0\n"
+        "4\n1\nBank\n200000\n0\n"
+        "6\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output, "6. Dashboard", "Dashboard menu option");
+
+    passed &= expectContains(output,
+        "=== DASHBOARD ===\n"
+        "Total balance: 0 VND\n"
+        "No wallets available.",
+        "Display empty dashboard");
+
+    passed &= expectContains(output, "Total balance: 300,000 VND", "Display total wallet balance");
+    passed &= expectContains(output, "100,000 VND | Cash", "Display cash wallet");
+    passed &= expectContains(output, "200,000 VND | Bank", "Display bank wallet");
+
+    return passed;
+}
+
+bool testStatisticsIntegration() {
+    const std::string input =
+        "4\n1\nCash\n100000\n0\n"
+        "1\n5\n1\nSalary\n0\n0\n"
+        "2\n5\n1\nFood\n0\n0\n"
+        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
+        "2\n1\n1\n1\n20000\n02/11/2026\nFood\n0\n"
+        "3\n"
+        "3\n2026\n"
+        "4\n2026\n"
+        "5\n2026\n"
+        "0\n"
+        "6\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output,
+        "Year: 2026\n"
+        "Total Income: 50,000 VND\n"
+        "Total Expense: 20,000 VND\n"
+        "Net Balance: 30,000 VND",
+        "Access annual overview from main menu");
+
+    passed &= expectContains(output, "Salary (ID 1): 50,000 VND", "Access income breakdown from main menu");
+    passed &= expectContains(output, "Food (ID 1): 20,000 VND", "Access expense breakdown from main menu");
+    passed &= expectContains(output, "Total balance: 130,000 VND", "Dashboard balance after viewing reports");
+
+    return passed;
+}
+
 int main() {
     std::cout << "===== CLI INTEGRATION TESTS =====\n";
 
@@ -468,6 +667,21 @@ int main() {
 
     std::cout << "\n--- Recurring End of Input ---\n";
     passed &= testRecurringEndOfInput();
+
+    std::cout << "\n--- Transaction Edit/Delete Workflow ---\n";
+    passed &= testTransactionEditDeleteWorkflow();
+
+    std::cout << "\n--- Transaction Edit/Delete Invalid Input ---\n";
+    passed &= testTransactionEditDeleteInvalidInput();
+
+    std::cout << "\n--- Transaction Edit/Delete Insufficient Balance ---\n";
+    passed &= testTransactionEditDeleteInsufficientBalance();
+
+    std::cout << "\n--- Dashboard Integration ---\n";
+    passed &= testDashboardIntegration();
+
+    std::cout << "\n--- Statistics Integration ---\n";
+    passed &= testStatisticsIntegration();
 
     if (!passed) {
         std::cout << "\nSome CLI integration tests failed.\n";

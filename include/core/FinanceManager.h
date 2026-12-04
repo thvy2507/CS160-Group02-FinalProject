@@ -8,20 +8,22 @@
 
 #include <string>
 
+#include "core/ApplicationData.h"
 #include "core/Date.h"
-#include "managers/ExpenseCategoryManager.h"
-#include "managers/IncomeSourceManager.h"
-#include "managers/RecurringTransactionManager.h"
-#include "managers/TransactionManager.h"
-#include "managers/WalletManager.h"
 
 class FinanceManager {
 public:
-    // Constructors
+    // Constructors & Destructor
     FinanceManager();
+    ~FinanceManager();
+
+    // Disable Copying
+    FinanceManager(const FinanceManager&) = delete;
+    FinanceManager& operator=(const FinanceManager&) = delete;
 
     // Application Control
     void run();
+    bool runWithPersistence(const std::string& dataDirectory = "data");
 
 private:
     // Input Helpers
@@ -29,8 +31,10 @@ private:
     bool readMoney(const std::string& prompt, long long& amount) const;
     bool readText(const std::string& prompt, std::string& value, bool allowEmpty = false) const;
     bool readDate(const std::string& prompt, Date& date) const;
-    bool readRecurringReferences(TransactionType type, int& walletId, int& sourceOrCategoryId) const;
+    bool readTransactionReferences(TransactionType type, int& walletId, int& sourceOrCategoryId) const;
     bool readRecurringDetails(TransactionType type, RecurringTransaction& recurring) const;
+
+    bool selectTransaction(TransactionType type, const Transaction*& transaction) const;
 
     // Menu & Navigation
     void displayMenu() const;
@@ -52,6 +56,9 @@ private:
     bool addExpense();
     void viewTransactions(TransactionType type) const;
 
+    bool editTransaction(TransactionType type);
+    bool deleteTransaction(TransactionType type);
+
     // Recurring Transaction Operations
     bool createRecurringTransaction();
     bool editRecurringTransaction();
@@ -59,9 +66,5 @@ private:
     bool generateMonthlyTransactions();
 
     // Private Members
-    WalletManager m_walletManager;
-    IncomeSourceManager m_incomeSourceManager;
-    ExpenseCategoryManager m_expenseCategoryManager;
-    TransactionManager m_transactionManager;
-    RecurringTransactionManager m_recurringTransactionManager;
+    ApplicationData* m_data;
 };

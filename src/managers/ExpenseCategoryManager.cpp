@@ -144,11 +144,22 @@ const DynamicArray<ExpenseCategory>& ExpenseCategoryManager::getAllExpenseCatego
 
 int ExpenseCategoryManager::getActiveCount() const {
     int count = 0;
+
     for (int i = 0; i < m_categories.getSize(); ++i) {
         if (!m_categories[i].isDeleted()) ++count;
     }
 
     return count;
+}
+
+const ExpenseCategory* ExpenseCategoryManager::getStoredExpenseCategoryById(int categoryId) const {
+    for (int i = 0; i < m_categories.getSize(); ++i) {
+        if (m_categories[i].getId() == categoryId) {
+            return &m_categories[i];
+        }
+    }
+
+    return nullptr;
 }
 
 bool ExpenseCategoryManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {

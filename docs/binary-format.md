@@ -95,6 +95,20 @@ The Description Pool files follow the agreed shared binary format and are includ
 
 Transaction and Recurring persistence implementation follows the Sprint 4 scope.
 
+### 3.3. Snapshot Directories
+
+Application persistence uses three snapshot directories under the configured data directory:
+
+| Directory | Purpose |
+|---|---|
+| `data/current/` | The current saved dataset |
+| `data/staging/` | Temporary dataset during saving |
+| `data/backup/` | Previous dataset during snapshot replacement |
+
+Each complete snapshot contains all five record files and their five associated string pool files.
+
+All snapshot directories and generated binary files must be excluded from version control.
+
 ## 4. Binary File Header
 
 Every record file begins with a fixed-size 20-byte header.
@@ -664,6 +678,19 @@ All Managers must follow the persistent next-ID rules defined in Section 9, rega
 - Failed loads must not expose partially restored application data.
 - Failed saves must not replace the last valid saved dataset.
 - Recurring generation is separate from data restoration.
+
+**Snapshot Management Rules**
+
+- Load all Managers into a temporary ApplicationData instance before replacing the current in-memory dataset.
+- Save all Managers into the staging directory before publishing a new snapshot.
+- Preserve the previous snapshot in the backup directory during replacement.
+- Attempt to restore the previous snapshot if publication fails.
+- Reject incomplete datasets and unsupported legacy file layouts.
+- Do not overwrite existing staging or backup directories.
+- Do not automatically save after a failed startup load.
+- Keep recurring generation separate from startup restoration.
+
+Full crash recovery and concurrent application access are outside the current implementation scope.
 
 ### 15.5. Historical Reference Handling
 
