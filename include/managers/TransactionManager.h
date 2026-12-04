@@ -2,9 +2,9 @@
  * @file TransactionManager.h
  * @author TV3
  * @brief Interface for managing income and expense transactions
- * @note Sprint 2 supports adding, viewing and searching transactions.
- * Edit and delete operations are deferred to a later sprint.
-  */
+ * @note Sprint 3 adds edit, delete and binary persistence.
+ * Transactions generated from recurring schedules are normal transactions.
+ */
 
 #ifndef TRANSACTION_MANAGER_H
 #define TRANSACTION_MANAGER_H
@@ -43,8 +43,11 @@ public:
     int getTransactionCount() const;
 
     // Binary File Operations
-    bool loadFromBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath);
-    bool saveToBinary(const std::string& recordFilePath, const std::string& descriptionPoolPath) const;
+    bool saveToBinary(const std::string& recordFilePath,
+                      const std::string& descriptionPoolPath) const;
+    // Loads into temporary storage first; on failure the current data is kept
+    bool loadFromBinary(const std::string& recordFilePath,
+                        const std::string& descriptionPoolPath);
 
 private:
     // Disable Copying
