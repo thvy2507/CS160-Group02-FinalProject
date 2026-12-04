@@ -142,6 +142,16 @@ std::string ExpenseCategoryManager::getExpenseCategoryName(int categoryId) const
 
 const DynamicArray<ExpenseCategory>& ExpenseCategoryManager::getAllExpenseCategories() const { return m_categories; }
 
+int ExpenseCategoryManager::getActiveCount() const {
+    int count = 0;
+
+    for (int i = 0; i < m_categories.getSize(); ++i) {
+        if (!m_categories[i].isDeleted()) ++count;
+    }
+
+    return count;
+}
+
 const ExpenseCategory* ExpenseCategoryManager::getStoredExpenseCategoryById(int categoryId) const {
     for (int i = 0; i < m_categories.getSize(); ++i) {
         if (m_categories[i].getId() == categoryId) {

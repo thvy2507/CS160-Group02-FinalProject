@@ -144,6 +144,16 @@ std::string IncomeSourceManager::getIncomeSourceName(int sourceId) const {
 
 const DynamicArray<IncomeSource>& IncomeSourceManager::getAllIncomeSources() const { return m_sources; }
 
+int IncomeSourceManager::getActiveCount() const {
+    int count = 0;
+
+    for (int i = 0; i < m_sources.getSize(); ++i) {
+        if (!m_sources[i].isDeleted()) ++count;
+    }
+
+    return count;
+}
+
 const IncomeSource* IncomeSourceManager::getStoredIncomeSourceById(int sourceId) const {
     for (int i = 0; i < m_sources.getSize(); ++i) {
         if (m_sources[i].getId() == sourceId) {
