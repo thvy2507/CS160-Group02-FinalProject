@@ -40,61 +40,43 @@ bool expectContains(const std::string& output,
     return true;
 }
 
+
+bool expectNextMenu(const std::string& output,
+                    const std::string& after,
+                    const std::string& expectedMenu,
+                    const std::string& testName) {
+    const auto position = output.find(after);
+    bool passed = false;
+
+    if (position != std::string::npos) {
+        const auto nextMenu = output.find("\n===", position + after.size());
+        passed = nextMenu != std::string::npos &&
+                 output.compare(nextMenu + 1, expectedMenu.size(), expectedMenu) == 0;
+    }
+
+    std::cout << (passed ? "PASS: " : "FAIL: ") << testName << "\n";
+    return passed;
+}
+
 // Integration Tests
 bool testCompleteWorkflow() {
     const std::string input =
-        "4\n"
-        "1\n"
-        "Cash\n"
-        "1000000\n"
-        "0\n"
-        "1\n"
-        "5\n"
-        "1\n"
-        "Salary\n"
-        "0\n"
-        "1\n"
-        "1\n"
-        "1\n"
-        "500000\n"
-        "01/11/2026\n"
-        "Monthly salary\n"
-        "2\n"
-        "0\n"
-        "2\n"
-        "5\n"
-        "1\n"
-        "Food\n"
-        "0\n"
-        "1\n"
-        "1\n"
-        "1\n"
-        "200000\n"
-        "20/11/2026\n"
-        "Food expense\n"
-        "2\n"
-        "1\n"
-        "1\n"
-        "1\n"
-        "2000000\n"
+        "4\n1\nCash\n1000000\n"
+        "1\n5\n1\nSalary\n"
+        "1\n1\n1\n1\n500000\n01/11/2026\nMonthly salary\n"
+        "1\n2\n"
+        "2\n5\n1\nFood\n"
+        "2\n1\n1\n1\n200000\n20/11/2026\nFood expense\n"
+        "2\n2\n"
+        "2\n1\n1\n1\n2000000\n"
         "0\n"
         "3\n"
-        "1\n"
-        "01/11/2026\n"
-        "30/11/2026\n"
-        "1\n"
-        "20/11/2026\n"
-        "20/11/2026\n"
-        "1\n"
-        "01/12/2026\n"
-        "31/12/2026\n"
-        "1\n"
-        "30/11/2026\n"
-        "01/11/2026\n"
+        "1\n01/11/2026\n30/11/2026\n"
+        "1\n20/11/2026\n20/11/2026\n"
+        "1\n01/12/2026\n31/12/2026\n"
+        "1\n30/11/2026\n01/11/2026\n"
         "0\n"
-        "4\n"
-        "2\n"
-        "0\n"
+        "4\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -137,28 +119,29 @@ bool testCompleteWorkflow() {
 
     passed &= expectContains(output, "Goodbye!", "Exit application");
 
+    passed &= expectNextMenu(output, "Wallet added successfully.",
+        "=== DASHBOARD ===", "Return after adding wallet");
+    passed &= expectNextMenu(output, "Income source added successfully.",
+        "=== DASHBOARD ===", "Return after adding income source");
+    passed &= expectNextMenu(output, "Expense category added successfully.",
+        "=== DASHBOARD ===", "Return after adding expense category");
+    passed &= expectNextMenu(output, "Income added successfully.",
+        "=== DASHBOARD ===", "Return after adding income");
+    passed &= expectNextMenu(output, "Expense added successfully.",
+        "=== DASHBOARD ===", "Return after adding expense");
+    passed &= expectNextMenu(output, "Insufficient wallet balance.",
+        "===== EXPENSE MANAGEMENT =====", "Stay in expense menu after failure");
+
     return passed;
 }
 
 bool testMissingMasterData() {
     const std::string input =
-        "1\n"
-        "1\n"
-        "0\n"
-        "2\n"
-        "1\n"
-        "0\n"
-        "4\n"
-        "1\n"
-        "Cash\n"
-        "1000000\n"
-        "0\n"
-        "1\n"
-        "1\n"
-        "0\n"
-        "2\n"
-        "1\n"
-        "0\n"
+        "1\n1\n0\n"
+        "2\n1\n0\n"
+        "4\n1\nCash\n1000000\n"
+        "1\n1\n0\n"
+        "2\n1\n0\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -173,42 +156,15 @@ bool testMissingMasterData() {
 
 bool testInvalidInput() {
     const std::string input =
-        "abc\n"
-        "999\n"
-        "4\n"
+        "abc\n999\n"
+        "4\n1\n\nCash\nabc\n1000000\n"
+        "1\n5\n1\nSalary\n"
         "1\n"
-        "\n"
-        "Cash\n"
-        "abc\n"
-        "1000000\n"
-        "0\n"
-        "1\n"
-        "5\n"
-        "1\n"
-        "Salary\n"
-        "0\n"
-        "1\n"
-        "999\n"
-        "1\n"
-        "1\n"
-        "999\n"
-        "1\n"
-        "1\n"
-        "1\n"
-        "0\n"
-        "1\n"
-        "1\n"
-        "1\n"
-        "-50000\n"
-        "1\n"
-        "1\n"
-        "1\n"
-        "500000\n"
-        "31/11/2026\n"
-        "1 11 2026\n"
-        "01/11/2026\n"
-        "\n"
-        "0\n"
+        "1\n999\n"
+        "1\n1\n999\n"
+        "1\n1\n1\n0\n"
+        "1\n1\n1\n-50000\n"
+        "1\n1\n1\n500000\n31/11/2026\n1 11 2026\n01/11/2026\n\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -234,12 +190,8 @@ bool testInvalidInput() {
 
 bool testEmptyTransactions() {
     const std::string input =
-        "1\n"
-        "2\n"
-        "0\n"
-        "2\n"
-        "2\n"
-        "0\n"
+        "1\n2\n"
+        "2\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -261,26 +213,26 @@ bool testEmptyTransactions() {
 bool testEndOfInput() {
     const std::string output = runCli("4\n1\n");
 
-    return expectContains(output, "Wallet name: ", "Handle end of input");
+    return expectContains(output, "Wallet name: ", "Handle end of input") &&
+           output.find("=== DASHBOARD ===", output.find("Wallet name: ")) == std::string::npos;
 }
 
 bool testRecurringWorkflow() {
     const std::string input =
-        "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n0\n"
-        "2\n5\n1\nRent\n0\n0\n"
-        "5\n"
-        "1\n1\n1\n1\n50000\n01/11/2026\n5\nSalary\n0\n"
-        "1\n2\n1\n1\n30000\n01/11/2026\n10\nRent\n0\n"
-        "5\n30/11/2026\n"
-        "3\n1\n1\n1\n70000\n01/11/2026\n15\nUpdated Salary\n0\n1\n"
-        "5\n30/11/2026\n"
+        "4\n1\nCash\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "2\n5\n1\nRent\n"
+        "5\n1\n1\n1\n1\n50000\n01/11/2026\n5\nSalary\n0\n"
+        "5\n1\n2\n1\n1\n30000\n01/11/2026\n10\nRent\n0\n"
+        "5\n5\n30/11/2026\n"
+        "5\n3\n1\n1\n1\n70000\n01/11/2026\n15\nUpdated Salary\n0\n1\n"
+        "5\n5\n30/11/2026\n"
+        "5\n4\n2\n"
+        "5\n5\n31/12/2026\n"
+        "5\n2\n"
+        "1\n2\n"
+        "2\n2\n"
         "4\n2\n"
-        "5\n31/12/2026\n"
-        "2\n0\n"
-        "1\n2\n0\n"
-        "2\n2\n0\n"
-        "4\n2\n0\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -335,22 +287,29 @@ bool testRecurringWorkflow() {
         "ID: 1 | Name: Cash | Balance: 190000",
         "Final balance after recurring workflow");
 
+    passed &= expectNextMenu(output, "Recurring transaction created successfully.",
+        "=== DASHBOARD ===", "Return after creating schedule");
+    passed &= expectNextMenu(output, "Monthly transactions generated successfully.",
+        "=== DASHBOARD ===", "Return after generation");
+    passed &= expectNextMenu(output, "Recurring transaction updated successfully.",
+        "=== DASHBOARD ===", "Return after editing schedule");
+    passed &= expectNextMenu(output, "Recurring transaction deleted successfully.",
+        "=== DASHBOARD ===", "Return after deleting schedule");
+
     return passed;
 }
 
 bool testRecurringPartialFailure() {
     const std::string input =
-        "4\n1\nCash\n10000\n0\n"
-        "1\n5\n1\nSalary\n0\n0\n"
-        "2\n5\n1\nRent\n0\n0\n"
-        "5\n"
-        "1\n2\n1\n1\n30000\n01/11/2026\n5\nRent\n0\n"
-        "1\n1\n1\n1\n50000\n01/11/2026\n10\nSalary\n0\n"
+        "4\n1\nCash\n10000\n"
+        "1\n5\n1\nSalary\n"
+        "2\n5\n1\nRent\n"
+        "5\n1\n2\n1\n1\n30000\n01/11/2026\n5\nRent\n0\n"
+        "5\n1\n1\n1\n1\n50000\n01/11/2026\n10\nSalary\n0\n"
+        "5\n5\n30/11/2026\n"
         "5\n30/11/2026\n"
-        "5\n30/11/2026\n"
-        "5\n30/11/2026\n"
-        "0\n"
-        "4\n2\n0\n"
+        "5\n5\n30/11/2026\n"
+        "4\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -375,15 +334,20 @@ bool testRecurringPartialFailure() {
         "ID: 1 | Name: Cash | Balance: 30000",
         "Final balance after retry");
 
+    passed &= expectNextMenu(output, "Some recurring transactions could not be generated.",
+        "===== RECURRING TRANSACTIONS =====", "Stay in recurring menu after partial failure");
+    passed &= expectNextMenu(output, "No recurring transactions are due.",
+        "=== DASHBOARD ===", "Return after successful no-op generation");
+
     return passed;
 }
 
 bool testRecurringInvalidInput() {
     const std::string input =
         "5\n1\n0\n"
-        "4\n1\nCash\n100000\n0\n"
+        "4\n1\nCash\n100000\n"
         "5\n1\n1\n0\n"
-        "1\n5\n1\nSalary\n0\n0\n"
+        "1\n5\n1\nSalary\n"
         "5\n"
         "1\n9\n"
         "1\n1\n999\n"
@@ -393,8 +357,7 @@ bool testRecurringInvalidInput() {
         "1\n1\n1\n1\n50000\n01/11/2026\n5\nSalary\n9\n"
         "1\n1\n1\n1\n50000\n01/11/2026\n5\nSalary\n1\n31/10/2026\n"
         "2\n"
-        "0\n"
-        "4\n2\n0\n"
+        "4\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -427,33 +390,35 @@ bool testRecurringInvalidInput() {
 
 bool testRecurringEndOfInput() {
     const std::string input =
-        "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n0\n"
-        "5\n"
-        "1\n1\n1\n1\n";
+        "4\n1\nCash\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "5\n1\n1\n1\n1\n";
 
     const std::string output = runCli(input);
 
-    return expectContains(output, "Amount (VND): ", "Handle end of input during recurring creation");
+    return expectContains(output, "Amount (VND): ", "Handle end of input during recurring creation") &&
+           output.find("=== DASHBOARD ===", output.find("Amount (VND): ")) == std::string::npos;
 }
 
 bool testTransactionEditDeleteWorkflow() {
     const std::string input =
-        "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n"
-        "1\n1\n1\n50000\n01/11/2026\nSalary\n"
-        "3\n1\n1\n1\n80000\n02/11/2026\nUpdated Salary\n"
-        "2\n0\n"
-        "4\n2\n0\n"
-        "2\n5\n1\nFood\n0\n"
-        "1\n1\n1\n30000\n03/11/2026\nFood\n"
-        "3\n2\n1\n1\n40000\n04/11/2026\nUpdated Food\n"
-        "2\n0\n"
-        "4\n2\n0\n"
-        "1\n4\n1\n1\n2\n0\n"
-        "4\n2\n0\n"
-        "2\n4\n2\n1\n2\n0\n"
-        "4\n2\n0\n"
+        "4\n1\nCash\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n"
+        "1\n3\n1\n1\n1\n80000\n02/11/2026\nUpdated Salary\n"
+        "1\n2\n"
+        "4\n2\n"
+        "2\n5\n1\nFood\n"
+        "2\n1\n1\n1\n30000\n03/11/2026\nFood\n"
+        "2\n3\n2\n1\n1\n40000\n04/11/2026\nUpdated Food\n"
+        "2\n2\n"
+        "4\n2\n"
+        "1\n4\n1\n1\n"
+        "1\n2\n"
+        "4\n2\n"
+        "2\n4\n2\n1\n"
+        "2\n2\n"
+        "4\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -497,17 +462,22 @@ bool testTransactionEditDeleteWorkflow() {
                              "ID: 1 | Name: Cash | Balance: 100000",
                              "Restore original wallet balance");
 
+    passed &= expectNextMenu(output, "Transaction updated successfully.",
+        "=== DASHBOARD ===", "Return after transaction update");
+    passed &= expectNextMenu(output, "Transaction deleted successfully.",
+        "=== DASHBOARD ===", "Return after transaction deletion");
+
     return passed;
 }
 
 bool testTransactionEditDeleteInvalidInput() {
     const std::string input =
         "1\n3\n4\n0\n"
-        "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n"
-        "1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
-        "2\n5\n1\nFood\n0\n"
-        "1\n1\n1\n30000\n02/11/2026\nFood\n0\n"
+        "4\n1\nCash\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n"
+        "2\n5\n1\nFood\n"
+        "2\n1\n1\n1\n30000\n02/11/2026\nFood\n"
         "1\n"
         "3\n999\n"
         "3\n2\n"
@@ -515,9 +485,9 @@ bool testTransactionEditDeleteInvalidInput() {
         "3\n1\n1\n1\n-5000\n"
         "4\n1\n0\n"
         "4\n1\n9\n"
-        "2\n0\n"
-        "2\n2\n0\n"
-        "4\n2\n0\n"
+        "2\n"
+        "2\n2\n"
+        "4\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -541,20 +511,23 @@ bool testTransactionEditDeleteInvalidInput() {
                              "ID: 1 | Name: Cash | Balance: 120000",
                              "Preserve balance after invalid operations");
 
+    passed &= expectNextMenu(output, "Deletion cancelled.",
+        "===== INCOME MANAGEMENT =====", "Stay in income menu after cancellation");
+
     return passed;
 }
 
 bool testTransactionEditDeleteInsufficientBalance() {
     const std::string input =
-        "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n"
-        "1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
-        "2\n5\n1\nFood\n0\n"
-        "1\n1\n1\n120000\n02/11/2026\nFood\n"
-        "3\n2\n1\n1\n160000\n02/11/2026\nUpdated Food\n"
-        "2\n0\n"
-        "1\n4\n1\n1\n2\n0\n"
-        "4\n2\n0\n"
+        "4\n1\nCash\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n"
+        "2\n5\n1\nFood\n"
+        "2\n1\n1\n1\n120000\n02/11/2026\nFood\n"
+        "2\n3\n2\n1\n1\n160000\n02/11/2026\nUpdated Food\n"
+        "2\n"
+        "1\n4\n1\n1\n2\n"
+        "4\n2\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -580,16 +553,12 @@ bool testTransactionEditDeleteInsufficientBalance() {
 
 bool testDashboardIntegration() {
     const std::string input =
-        "6\n"
-        "4\n1\nCash\n100000\n0\n"
-        "4\n1\nBank\n200000\n0\n"
-        "6\n"
+        "4\n1\nCash\n100000\n"
+        "4\n1\nBank\n200000\n"
         "0\n";
 
     const std::string output = runCli(input);
     bool passed = true;
-
-    passed &= expectContains(output, "6. Dashboard", "Dashboard menu option");
 
     passed &= expectContains(output,
         "=== DASHBOARD ===\n"
@@ -597,26 +566,37 @@ bool testDashboardIntegration() {
         "No wallets available.",
         "Display empty dashboard");
 
-    passed &= expectContains(output, "Total balance: 300,000 VND", "Display total wallet balance");
-    passed &= expectContains(output, "100,000 VND | Cash", "Display cash wallet");
-    passed &= expectContains(output, "200,000 VND | Bank", "Display bank wallet");
+    passed &= expectContains(output,
+        "Total balance: 100,000 VND",
+        "Refresh dashboard after creating first wallet");
+
+    passed &= expectContains(output,
+        "Total balance: 300,000 VND",
+        "Display total wallet balance");
+
+    passed &= expectContains(output,
+        "100,000 VND | Cash",
+        "Display cash wallet");
+
+    passed &= expectContains(output,
+        "200,000 VND | Bank",
+        "Display bank wallet");
 
     return passed;
 }
 
 bool testStatisticsIntegration() {
     const std::string input =
-        "4\n1\nCash\n100000\n0\n"
-        "1\n5\n1\nSalary\n0\n0\n"
-        "2\n5\n1\nFood\n0\n0\n"
-        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n0\n"
-        "2\n1\n1\n1\n20000\n02/11/2026\nFood\n0\n"
+        "4\n1\nCash\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "2\n5\n1\nFood\n"
+        "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n"
+        "2\n1\n1\n1\n20000\n02/11/2026\nFood\n"
         "3\n"
         "3\n2026\n"
         "4\n2026\n"
         "5\n2026\n"
         "0\n"
-        "6\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -631,7 +611,67 @@ bool testStatisticsIntegration() {
 
     passed &= expectContains(output, "Salary (ID 1): 50,000 VND", "Access income breakdown from main menu");
     passed &= expectContains(output, "Food (ID 1): 20,000 VND", "Access expense breakdown from main menu");
-    passed &= expectContains(output, "Total balance: 130,000 VND", "Dashboard balance after viewing reports");
+    const auto reportPosition = output.find("Food (ID 1): 20,000 VND");
+    passed &= expectContains(
+        reportPosition == std::string::npos ? std::string() : output.substr(reportPosition),
+        "Total balance: 130,000 VND", "Dashboard balance after viewing reports");
+
+    return passed;
+}
+
+
+bool testMasterDataNavigation() {
+    const std::string input =
+        "4\n1\nCash\n-1\n"              // Failure: stay in wallet menu.
+        "1\nCash\n0\n"                 // Success: dashboard.
+        "4\n3\n999\n"                 // Failure: stay in wallet menu.
+        "3\n1\nBank\n"                // Success: dashboard.
+        "4\n2\n"                      // View: dashboard.
+        "4\n4\n1\n"                   // Delete: dashboard.
+        "1\n5\n0\n0\n"                // Back to income, then dashboard.
+        "1\n5\n1\nSalary\n"
+        "1\n5\n3\n999\n"              // Failure: stay in source menu.
+        "3\n1\nBonus\n"
+        "1\n5\n2\n"
+        "1\n5\n4\n1\n"
+        "2\n5\n0\n0\n"                // Back to expense, then dashboard.
+        "2\n5\n1\nFood\n"
+        "2\n5\n3\n999\n"              // Failure: stay in category menu.
+        "3\n1\nRent\n"
+        "2\n5\n2\n"
+        "2\n5\n4\n1\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectNextMenu(output, "Initial balance cannot be negative.",
+        "===== WALLET MANAGEMENT =====", "Stay in wallet menu after invalid balance");
+    passed &= expectNextMenu(output, "Wallet not found.",
+        "===== WALLET MANAGEMENT =====", "Stay in wallet menu after invalid ID");
+    passed &= expectNextMenu(output, "Wallet updated successfully.",
+        "=== DASHBOARD ===", "Return after editing wallet");
+    passed &= expectNextMenu(output, "Wallet deleted successfully.",
+        "=== DASHBOARD ===", "Return after deleting wallet");
+    passed &= expectNextMenu(output, "Income source not found.",
+        "===== INCOME SOURCE MANAGEMENT =====", "Stay in source menu after invalid ID");
+    passed &= expectNextMenu(output, "Income source updated successfully.",
+        "=== DASHBOARD ===", "Return after editing income source");
+    passed &= expectNextMenu(output, "Income source deleted successfully.",
+        "=== DASHBOARD ===", "Return after deleting income source");
+    passed &= expectNextMenu(output, "Expense category not found.",
+        "===== EXPENSE CATEGORY MANAGEMENT =====", "Stay in category menu after invalid ID");
+    passed &= expectNextMenu(output, "Expense category updated successfully.",
+        "=== DASHBOARD ===", "Return after editing expense category");
+    passed &= expectNextMenu(output, "Expense category deleted successfully.",
+        "=== DASHBOARD ===", "Return after deleting expense category");
+    passed &= expectContains(output, "Goodbye!", "Exit after master data navigation");
+
+    const std::string backOutput = runCli("1\n5\n0\n0\n2\n5\n0\n0\n0\n");
+    passed &= expectNextMenu(backOutput, "===== INCOME SOURCE MANAGEMENT =====",
+        "===== INCOME MANAGEMENT =====", "Back from source to income menu");
+    passed &= expectNextMenu(backOutput, "===== EXPENSE CATEGORY MANAGEMENT =====",
+        "===== EXPENSE MANAGEMENT =====", "Back from category to expense menu");
 
     return passed;
 }
@@ -682,6 +722,9 @@ int main() {
 
     std::cout << "\n--- Statistics Integration ---\n";
     passed &= testStatisticsIntegration();
+
+    std::cout << "\n--- Master Data Navigation ---\n";
+    passed &= testMasterDataNavigation();
 
     if (!passed) {
         std::cout << "\nSome CLI integration tests failed.\n";
