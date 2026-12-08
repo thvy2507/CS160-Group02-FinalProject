@@ -61,6 +61,13 @@ bool FinanceManager::runWithPersistence(const std::string& dataDirectory) {
             return false;
     }
 
+    if (m_data->recurringTransactionManager.getRecurringTransactionCount() > 0){
+        std::cout << "\nChecking recurring transaction...\n";
+
+        Date today;
+        processRecurringTransactions(today);
+    }
+
     run();
 
     if (!persistence.saveAll(*m_data)) {
@@ -1207,20 +1214,26 @@ bool FinanceManager::generateMonthlyTransactions() {
         std::cout << "No recurring transactions.\n";
         return true;
     }
-
+    
     Date asOfDate;
     if (!readDate("Generate up to (DD/MM/YYYY): ", asOfDate)) {
         return false;
     }
+    
+    processRecurringTransactions(asOfDate);
+    
+    return true;
+}
 
+void FinanceManager::processRecurringTransactions(const Date &asOfDate) {
     int previousCount = m_data->transactionManager.getTransactionCount();
 
     bool success = m_data->recurringTransactionManager.generateMonthlyTransactions(
         asOfDate, m_data->transactionManager
     );
 
-    int generatedCount =
-        m_data->transactionManager.getTransactionCount() - previousCount;
+    int generatedCount = m_data->transactionManager.getTransactionCount() - previousCount;
+
     std::cout << "Generated transactions: " << generatedCount << "\n";
 
     if (!success) {
@@ -1230,6 +1243,4 @@ bool FinanceManager::generateMonthlyTransactions() {
     } else {
         std::cout << "Monthly transactions generated successfully.\n";
     }
-
-    return true;
 }

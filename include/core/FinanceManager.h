@@ -64,6 +64,7 @@ private:
     bool editRecurringTransaction();
     bool deleteRecurringTransaction();
     bool generateMonthlyTransactions();
+    void processRecurringTransactions(const Date& asOfDate);
 
     // Private Members
     ApplicationData* m_data;
