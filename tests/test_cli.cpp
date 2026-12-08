@@ -676,6 +676,69 @@ bool testMasterDataNavigation() {
     return passed;
 }
 
+bool testValidationEdgeCases() {
+    const std::string input =
+        "99999999999999999999\n"
+        "4\n1\nCash\n9223372036854775808\n100000\n"
+        "1\n5\n1\nSalary\n"
+        "1\n5\n3\n999\n2\n"
+        "2\n5\n1\nFood\n"
+        "2\n5\n3\n999\n2\n"
+        "4\n1\nBank\n-1000\n"
+        "1\nBank\n200000\n"
+        "4\n3\n999\n2\n"
+        "0\n";
+
+    const std::string output = runCli(input);
+    bool passed = true;
+
+    passed &= expectContains(output,
+        "Invalid input. Please enter an integer.",
+        "Reject integer overflow");
+
+    passed &= expectContains(output,
+        "Invalid amount. Please enter an integer.",
+        "Reject money overflow");
+
+    passed &= expectNextMenu(output,
+        "Income source not found.",
+        "===== INCOME SOURCE MANAGEMENT =====",
+        "Stay in source menu after invalid ID");
+
+    passed &= expectNextMenu(output,
+        "Expense category not found.",
+        "===== EXPENSE CATEGORY MANAGEMENT =====",
+        "Stay in category menu after invalid ID");
+
+    passed &= expectNextMenu(output,
+        "Initial balance cannot be negative.",
+        "===== WALLET MANAGEMENT =====",
+        "Stay in wallet menu after negative balance");
+
+    passed &= expectNextMenu(output,
+        "Wallet not found.",
+        "===== WALLET MANAGEMENT =====",
+        "Stay in wallet menu after invalid ID");
+
+    passed &= expectContains(output,
+        "100,000 VND | Cash",
+        "Preserve cash balance");
+
+    passed &= expectContains(output,
+        "200,000 VND | Bank",
+        "Create wallet after failed operation");
+
+    passed &= expectContains(output,
+        "Total balance: 300,000 VND",
+        "Preserve total balance");
+
+    passed &= expectContains(output,
+        "Goodbye!",
+        "Exit after validation recovery");
+
+    return passed;
+}
+
 int main() {
     std::cout << "===== CLI INTEGRATION TESTS =====\n";
 
@@ -725,6 +788,9 @@ int main() {
 
     std::cout << "\n--- Master Data Navigation ---\n";
     passed &= testMasterDataNavigation();
+
+    std::cout << "\n--- Validation Edge Cases ---\n";
+    passed &= testValidationEdgeCases();
 
     if (!passed) {
         std::cout << "\nSome CLI integration tests failed.\n";
