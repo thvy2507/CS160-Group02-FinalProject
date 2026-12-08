@@ -26,6 +26,8 @@ public:
     bool runWithPersistence(const std::string& dataDirectory = "data");
 
 private:
+    enum class OperationResult { SUCCESS , FAILED, END_OF_INPUT };
+
     // Input Helpers
     bool readInt(const std::string& prompt, int& value) const;
     bool readMoney(const std::string& prompt, long long& amount) const;
@@ -41,10 +43,10 @@ private:
     bool handleChoice(int choice);
 
     void runIncomeMenu();
-    void runIncomeSourceMenu();
+    OperationResult runIncomeSourceMenu();
 
     void runExpenseMenu();
-    void runExpenseCategoryMenu();
+    OperationResult runExpenseCategoryMenu();
 
     void runStatisticsMenu() const;
 
@@ -52,19 +54,19 @@ private:
     void runRecurringMenu();
 
     // Transaction Operations
-    bool addIncome();
-    bool addExpense();
+    OperationResult addIncome();
+    OperationResult addExpense();
     void viewTransactions(TransactionType type) const;
 
-    bool editTransaction(TransactionType type);
-    bool deleteTransaction(TransactionType type);
+    OperationResult editTransaction(TransactionType type);
+    OperationResult deleteTransaction(TransactionType type);
 
     // Recurring Transaction Operations
-    bool createRecurringTransaction();
-    bool editRecurringTransaction();
-    bool deleteRecurringTransaction();
-    bool generateMonthlyTransactions();
-    void processRecurringTransactions(const Date& asOfDate);
+    OperationResult createRecurringTransaction();
+    OperationResult editRecurringTransaction();
+    OperationResult deleteRecurringTransaction();
+    OperationResult generateMonthlyTransactions();
+    bool processRecurringTransactions(const Date& asOfDate);
 
     // Private Members
     ApplicationData* m_data;

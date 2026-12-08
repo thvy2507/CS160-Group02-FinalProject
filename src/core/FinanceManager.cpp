@@ -35,7 +35,7 @@ void FinanceManager::run() {
             return;
         }
 
-        if (!handleChoice(choice)) {
+        if (!handleChoice(choice) || !std::cin) {
             return;
         }
     }
@@ -393,29 +393,31 @@ void FinanceManager::runIncomeMenu() {
                 return;
 
             case 1:
-                if (!addIncome()) {
+                if (addIncome() != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 2:
                 viewTransactions(TransactionType::INCOME);
-                break;
+                return;
 
             case 3:
-                if (!editTransaction(TransactionType::INCOME)) {
+                if (editTransaction(TransactionType::INCOME) != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 4:
-                if (!deleteTransaction(TransactionType::INCOME)) {
+                if (deleteTransaction(TransactionType::INCOME) != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 5:
-                runIncomeSourceMenu();
+                if (runIncomeSourceMenu() != OperationResult::FAILED) {
+                    return;
+                }
                 break;
 
             default:
@@ -424,7 +426,7 @@ void FinanceManager::runIncomeMenu() {
     }
 }
 
-void FinanceManager::runIncomeSourceMenu() {
+FinanceManager::OperationResult FinanceManager::runIncomeSourceMenu() {
     while (true) {
         std::cout << "\n===== INCOME SOURCE MANAGEMENT =====\n";
         std::cout << "1. Add Income Source\n";
@@ -436,24 +438,25 @@ void FinanceManager::runIncomeSourceMenu() {
         int choice;
 
         if (!readInt("Choose an option: ", choice)) {
-            return;
+            return OperationResult::END_OF_INPUT;
         }
 
         switch (choice) {
             case 0:
-                return;
+                return OperationResult::FAILED;
 
             case 1: {
                 std::string name;
 
                 if (!readText("Income source name: ", name)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 int id = m_data->incomeSourceManager.addIncomeSource(name);
 
                 if (id > 0) {
                     std::cout << "Income source added successfully. ID: " << id << "\n";
+                    return OperationResult::SUCCESS;
                 } else {
                     std::cout << "Unable to add income source. Check the name.\n";
                 }
@@ -463,7 +466,7 @@ void FinanceManager::runIncomeSourceMenu() {
 
             case 2:
                 m_data->incomeSourceManager.viewAllIncomeSources();
-                break;
+                return OperationResult::SUCCESS;
 
             case 3: {
                 m_data->incomeSourceManager.viewAllIncomeSources();
@@ -472,7 +475,7 @@ void FinanceManager::runIncomeSourceMenu() {
                 std::string name;
 
                 if (!readInt("Income source ID: ", id)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 if (!m_data->incomeSourceManager.exists(id)) {
@@ -481,11 +484,12 @@ void FinanceManager::runIncomeSourceMenu() {
                 }
 
                 if (!readText("New name: ", name)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 if (m_data->incomeSourceManager.editIncomeSource(id, name)) {
                     std::cout << "Income source updated successfully.\n";
+                    return OperationResult::SUCCESS;
                 } else {
                     std::cout << "Unable to update income source.\n";
                 }
@@ -499,11 +503,12 @@ void FinanceManager::runIncomeSourceMenu() {
                 int id;
 
                 if (!readInt("Income source ID: ", id)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 if (m_data->incomeSourceManager.deleteIncomeSource(id)) {
                     std::cout << "Income source deleted successfully.\n";
+                    return OperationResult::SUCCESS;
                 } else {
                     std::cout << "Income source not found.\n";
                 }
@@ -538,28 +543,30 @@ void FinanceManager::runExpenseMenu() {
                 return;
 
             case 1:
-                if (!addExpense()) {
+                if (addExpense() != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 2:
                 viewTransactions(TransactionType::EXPENSE);
-                break;
+                return;
 
             case 3:
-                if (!editTransaction(TransactionType::EXPENSE)) {
+                if (editTransaction(TransactionType::EXPENSE) != OperationResult::FAILED) {
                     return;
                 }
                 break;
             case 4:
-                if (!deleteTransaction(TransactionType::EXPENSE)) {
+                if (deleteTransaction(TransactionType::EXPENSE) != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 5:
-                runExpenseCategoryMenu();
+                if (runExpenseCategoryMenu() != OperationResult::FAILED) {
+                    return;
+                }
                 break;
 
             default:
@@ -568,7 +575,7 @@ void FinanceManager::runExpenseMenu() {
     }
 }
 
-void FinanceManager::runExpenseCategoryMenu() {
+FinanceManager::OperationResult FinanceManager::runExpenseCategoryMenu() {
     while (true) {
         std::cout << "\n===== EXPENSE CATEGORY MANAGEMENT =====\n";
         std::cout << "1. Add Expense Category\n";
@@ -580,24 +587,25 @@ void FinanceManager::runExpenseCategoryMenu() {
         int choice;
 
         if (!readInt("Choose an option: ", choice)) {
-            return;
+            return OperationResult::END_OF_INPUT;
         }
 
         switch (choice) {
             case 0:
-                return;
+                return OperationResult::FAILED;
 
             case 1: {
                 std::string name;
 
                 if (!readText("Expense category name: ", name)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 int id = m_data->expenseCategoryManager.addExpenseCategory(name);
 
                 if (id > 0) {
                     std::cout << "Expense category added successfully. ID: " << id << "\n";
+                    return OperationResult::SUCCESS;
                 } else {
                     std::cout << "Unable to add expense category. Check the name.\n";
                 }
@@ -607,7 +615,7 @@ void FinanceManager::runExpenseCategoryMenu() {
 
             case 2:
                 m_data->expenseCategoryManager.viewAllExpenseCategories();
-                break;
+                return OperationResult::SUCCESS;
 
             case 3: {
                 m_data->expenseCategoryManager.viewAllExpenseCategories();
@@ -616,7 +624,7 @@ void FinanceManager::runExpenseCategoryMenu() {
                 std::string name;
 
                 if (!readInt("Expense category ID: ", id)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 if (!m_data->expenseCategoryManager.exists(id)) {
@@ -625,11 +633,12 @@ void FinanceManager::runExpenseCategoryMenu() {
                 }
 
                 if (!readText("New name: ", name)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 if (m_data->expenseCategoryManager.editExpenseCategory(id, name)) {
                     std::cout << "Expense category updated successfully.\n";
+                    return OperationResult::SUCCESS;
                 } else {
                     std::cout << "Unable to update expense category.\n";
                 }
@@ -643,11 +652,12 @@ void FinanceManager::runExpenseCategoryMenu() {
                 int id;
 
                 if (!readInt("Expense category ID: ", id)) {
-                    return;
+                    return OperationResult::END_OF_INPUT;
                 }
 
                 if (m_data->expenseCategoryManager.deleteExpenseCategory(id)) {
                     std::cout << "Expense category deleted successfully.\n";
+                    return OperationResult::SUCCESS;
                 } else {
                     std::cout << "Expense category not found.\n";
                 }
@@ -709,6 +719,7 @@ void FinanceManager::runWalletMenu() {
 
                 if (id > 0) {
                     std::cout << "Wallet added successfully. ID: " << id << "\n";
+                    return;
                 } else {
                     std::cout << "Unable to add wallet. Check the name.\n";
                 }
@@ -718,7 +729,7 @@ void FinanceManager::runWalletMenu() {
 
             case 2:
                 m_data->walletManager.viewAllWallets();
-                break;
+                return;
 
             case 3: {
                 m_data->walletManager.viewAllWallets();
@@ -741,6 +752,7 @@ void FinanceManager::runWalletMenu() {
 
                 if (m_data->walletManager.editWalletName(id, name)) {
                     std::cout << "Wallet updated successfully.\n";
+                    return;
                 } else {
                     std::cout << "Unable to update wallet.\n";
                 }
@@ -759,6 +771,7 @@ void FinanceManager::runWalletMenu() {
 
                 if (m_data->walletManager.deleteWallet(id)) {
                     std::cout << "Wallet deleted successfully.\n";
+                    return;
                 } else {
                     std::cout << "Wallet not found.\n";
                 }
@@ -793,29 +806,29 @@ void FinanceManager::runRecurringMenu() {
                 return;
 
             case 1:
-                if (!createRecurringTransaction()) {
+                if (createRecurringTransaction() != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 2:
                 m_data->recurringTransactionManager.viewAllRecurringTransactions();
-                break;
+                return;
 
             case 3:
-                if (!editRecurringTransaction()) {
+                if (editRecurringTransaction() != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 4:
-                if (!deleteRecurringTransaction()) {
+                if (deleteRecurringTransaction() != OperationResult::FAILED) {
                     return;
                 }
                 break;
 
             case 5:
-                if (!generateMonthlyTransactions()) {
+                if (generateMonthlyTransactions() != OperationResult::FAILED) {
                     return;
                 }
                 break;
@@ -825,17 +838,18 @@ void FinanceManager::runRecurringMenu() {
         }
     }
 }
+
 // Transaction Operations
-// Return false on end-of-input; otherwise continue menu navigation.
-bool FinanceManager::addIncome() {
+// Return the operation result to control menu navigation.
+FinanceManager::OperationResult FinanceManager::addIncome() {
     if (m_data->walletManager.getActiveWalletCount() == 0) {
         std::cout << "Please create a wallet first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (m_data->incomeSourceManager.getActiveCount() == 0) {
         std::cout << "Please create an income source first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     int walletId;
@@ -847,64 +861,64 @@ bool FinanceManager::addIncome() {
     m_data->walletManager.viewAllWallets();
 
     if (!readInt("Wallet ID: ", walletId)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!m_data->walletManager.exists(walletId)) {
         std::cout << "Wallet not found.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     m_data->incomeSourceManager.viewAllIncomeSources();
 
     if (!readInt("Income source ID: ", sourceId)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!m_data->incomeSourceManager.exists(sourceId)) {
         std::cout << "Income source not found.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!readMoney("Amount (VND): ", amount)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (amount <= 0) {
         std::cout << "Amount must be greater than zero.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!readDate("Date (DD/MM/YYYY): ", date)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!readText("Description: ", description, true)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
-    Income income(Transaction::INVALID_ID, date, amount,
-                  description, walletId, sourceId);
+    Income income(Transaction::INVALID_ID, date, amount, description, walletId, sourceId);
 
     if (m_data->transactionManager.addIncome(income)) {
         std::cout << "Income added successfully.\n";
         std::cout << "Current wallet balance: " << m_data->walletManager.getWalletBalance(walletId) << " VND\n";
-    } else {
-        std::cout << "Unable to add income.\n";
+
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Unable to add income.\n";
+    return OperationResult::FAILED;
 }
 
-bool FinanceManager::addExpense() {
+FinanceManager::OperationResult FinanceManager::addExpense() {
     if (m_data->walletManager.getActiveWalletCount() == 0) {
         std::cout << "Please create a wallet first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (m_data->expenseCategoryManager.getActiveCount() == 0) {
         std::cout << "Please create an expense category first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     int walletId;
@@ -916,58 +930,58 @@ bool FinanceManager::addExpense() {
     m_data->walletManager.viewAllWallets();
 
     if (!readInt("Wallet ID: ", walletId)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!m_data->walletManager.exists(walletId)) {
         std::cout << "Wallet not found.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     m_data->expenseCategoryManager.viewAllExpenseCategories();
 
     if (!readInt("Expense category ID: ", categoryId)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!m_data->expenseCategoryManager.exists(categoryId)) {
         std::cout << "Expense category not found.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!readMoney("Amount (VND): ", amount)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (amount <= 0) {
         std::cout << "Amount must be greater than zero.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!m_data->walletManager.canWithdraw(walletId, amount)) {
         std::cout << "Insufficient wallet balance.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!readDate("Date (DD/MM/YYYY): ", date)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!readText("Description: ", description, true)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
-    Expense expense(Transaction::INVALID_ID, date, amount,
-                    description, walletId, categoryId);
+    Expense expense(Transaction::INVALID_ID, date, amount, description, walletId, categoryId);
 
     if (m_data->transactionManager.addExpense(expense)) {
         std::cout << "Expense added successfully.\n";
         std::cout << "Current wallet balance: " << m_data->walletManager.getWalletBalance(walletId) << " VND\n";
-    } else {
-        std::cout << "Unable to add expense.\n";
+
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Unable to add expense.\n";
+    return OperationResult::FAILED;
 }
 
 void FinanceManager::viewTransactions(TransactionType type) const {
@@ -993,14 +1007,14 @@ void FinanceManager::viewTransactions(TransactionType type) const {
     }
 }
 
-bool FinanceManager::editTransaction(TransactionType type) {
+FinanceManager::OperationResult FinanceManager::editTransaction(TransactionType type) {
     const Transaction* existing = nullptr;
     if (!selectTransaction(type, existing)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!existing) {
-        return true;
+        return OperationResult::FAILED;
     }
 
     int id = existing->getId();
@@ -1012,28 +1026,29 @@ bool FinanceManager::editTransaction(TransactionType type) {
 
     if (m_data->walletManager.getActiveWalletCount() == 0) {
         std::cout << "Please create a wallet first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!readTransactionReferences(type, walletId, sourceOrCategoryId)) {
-        return static_cast<bool>(std::cin);
+        return std::cin ? OperationResult::FAILED
+                        : OperationResult::END_OF_INPUT;
     }
 
     if (!readMoney("New amount (VND): ", amount)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (amount <= 0) {
         std::cout << "Amount must be greater than zero.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (!readDate("New date (DD/MM/YYYY): ", date)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!readText("New description: ", description, true)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     bool success;
@@ -1050,55 +1065,54 @@ bool FinanceManager::editTransaction(TransactionType type) {
 
     if (success) {
         std::cout << "Transaction updated successfully.\n";
-    } else {
-        std::cout << "Unable to update transaction.\n";
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Unable to update transaction.\n";
+    return OperationResult::FAILED;
 }
 
-bool FinanceManager::deleteTransaction(TransactionType type) {
+FinanceManager::OperationResult FinanceManager::deleteTransaction(TransactionType type) {
     const Transaction* existing = nullptr;
     if (!selectTransaction(type, existing)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (!existing) {
-        return true;
+        return OperationResult::FAILED;
     }
 
     int id = existing->getId();
-
     int confirmation;
 
     if (!readInt("Confirm deletion (1. Yes, 0. No): ", confirmation)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (confirmation == 0) {
         std::cout << "Deletion cancelled.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (confirmation != 1) {
         std::cout << "Invalid option.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (m_data->transactionManager.deleteTransaction(id)) {
         std::cout << "Transaction deleted successfully.\n";
-    } else {
-        std::cout << "Unable to delete transaction.\n";
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Unable to delete transaction.\n";
+    return OperationResult::FAILED;
 }
 
 // Recurring Transaction Operations
-bool FinanceManager::createRecurringTransaction() {
+FinanceManager::OperationResult FinanceManager::createRecurringTransaction() {
     if (m_data->walletManager.getActiveWalletCount() == 0) {
         std::cout << "Please create a wallet first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     int typeChoice;
@@ -1107,119 +1121,121 @@ bool FinanceManager::createRecurringTransaction() {
     std::cout << "2. Expense\n";
 
     if (!readInt("Transaction type: ", typeChoice)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (typeChoice != 1 && typeChoice != 2) {
         std::cout << "Invalid transaction type.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
-    TransactionType type = (typeChoice == 1) ? TransactionType::INCOME : TransactionType::EXPENSE;
+    TransactionType type = (typeChoice == 1) ? TransactionType::INCOME
+                                             : TransactionType::EXPENSE;
 
     RecurringTransaction recurring;
 
     if (!readRecurringDetails(type, recurring)) {
-        return static_cast<bool>(std::cin);
+        return std::cin ? OperationResult::FAILED
+                        : OperationResult::END_OF_INPUT;
     }
 
     if (m_data->recurringTransactionManager.createRecurringTransaction(recurring)) {
         std::cout << "Recurring transaction created successfully.\n";
-    } else {
-        std::cout << "Unable to create recurring transaction.\n";
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Unable to create recurring transaction.\n";
+    return OperationResult::FAILED;
 }
 
-bool FinanceManager::editRecurringTransaction() {
+FinanceManager::OperationResult FinanceManager::editRecurringTransaction() {
     if (m_data->recurringTransactionManager.getRecurringTransactionCount() == 0) {
         std::cout << "No recurring transactions.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     m_data->recurringTransactionManager.viewAllRecurringTransactions();
 
     int id;
     if (!readInt("Recurring transaction ID: ", id)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     const RecurringTransaction* existing = m_data->recurringTransactionManager.getRecurringTransactionById(id);
     if (!existing) {
         std::cout << "Recurring transaction not found.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     if (m_data->walletManager.getActiveWalletCount() == 0) {
         std::cout << "Please create a wallet first.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     RecurringTransaction updated;
     if (!readRecurringDetails(existing->getType(), updated)) {
-        return static_cast<bool>(std::cin);
+        return std::cin ? OperationResult::FAILED
+                        : OperationResult::END_OF_INPUT;
     }
 
     int activeChoice;
     if (!readInt("Status (1. Active, 0. Inactive): ", activeChoice)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (activeChoice != 0 && activeChoice != 1) {
         std::cout << "Invalid status.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     updated.setActive(activeChoice == 1);
     if (m_data->recurringTransactionManager.editRecurringTransaction(id, updated)) {
         std::cout << "Recurring transaction updated successfully.\n";
-    } else {
-        std::cout << "Unable to update recurring transaction.\n";
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Unable to update recurring transaction.\n";
+    return OperationResult::FAILED;
 }
 
-bool FinanceManager::deleteRecurringTransaction() {
+FinanceManager::OperationResult FinanceManager::deleteRecurringTransaction() {
     if (m_data->recurringTransactionManager.getRecurringTransactionCount() == 0) {
         std::cout << "No recurring transactions.\n";
-        return true;
+        return OperationResult::FAILED;
     }
 
     m_data->recurringTransactionManager.viewAllRecurringTransactions();
 
     int id;
     if (!readInt("Recurring transaction ID: ", id)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
 
     if (m_data->recurringTransactionManager.deleteRecurringTransaction(id)) {
         std::cout << "Recurring transaction deleted successfully.\n";
-    } else {
-        std::cout << "Recurring transaction not found.\n";
+        return OperationResult::SUCCESS;
     }
 
-    return true;
+    std::cout << "Recurring transaction not found.\n";
+    return OperationResult::FAILED;
 }
 
-bool FinanceManager::generateMonthlyTransactions() {
+FinanceManager::OperationResult FinanceManager::generateMonthlyTransactions() {
     if (m_data->recurringTransactionManager.getRecurringTransactionCount() == 0) {
         std::cout << "No recurring transactions.\n";
-        return true;
+        return OperationResult::FAILED;
     }
-    
+
     Date asOfDate;
     if (!readDate("Generate up to (DD/MM/YYYY): ", asOfDate)) {
-        return false;
+        return OperationResult::END_OF_INPUT;
     }
-    
-    processRecurringTransactions(asOfDate);
-    
-    return true;
+
+    return processRecurringTransactions(asOfDate) ? OperationResult::SUCCESS
+                                                  : OperationResult::FAILED;
 }
 
-void FinanceManager::processRecurringTransactions(const Date &asOfDate) {
+bool FinanceManager::processRecurringTransactions(const Date &asOfDate) {
     int previousCount = m_data->transactionManager.getTransactionCount();
 
     bool success = m_data->recurringTransactionManager.generateMonthlyTransactions(
@@ -1227,7 +1243,6 @@ void FinanceManager::processRecurringTransactions(const Date &asOfDate) {
     );
 
     int generatedCount = m_data->transactionManager.getTransactionCount() - previousCount;
-
     std::cout << "Generated transactions: " << generatedCount << "\n";
 
     if (!success) {
@@ -1237,4 +1252,6 @@ void FinanceManager::processRecurringTransactions(const Date &asOfDate) {
     } else {
         std::cout << "Monthly transactions generated successfully.\n";
     }
+
+    return success;
 }
