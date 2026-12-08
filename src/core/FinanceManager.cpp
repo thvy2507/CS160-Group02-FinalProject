@@ -326,13 +326,17 @@ bool FinanceManager::selectTransaction(TransactionType type, const Transaction *
 
 // Menu & Navigation
 void FinanceManager::displayMenu() const {
+    Dashboard dashboard;
+    if (!dashboard.show(m_data->walletManager.getAllWallets())) {
+        std::cout << "Unable to display dashboard.\n";
+    }
+
     std::cout << "\n===== PERSONAL FINANCE MANAGER =====\n";
     std::cout << "1. Income Management\n";
     std::cout << "2. Expense Management\n";
     std::cout << "3. Reports and Statistics\n";
     std::cout << "4. Wallet Management\n";
     std::cout << "5. Recurring Transactions\n";
-    std::cout << "6. Dashboard\n";
     std::cout << "0. Exit\n";
 }
 
@@ -361,16 +365,6 @@ bool FinanceManager::handleChoice(int choice) {
         case 5:
             runRecurringMenu();
             return true;
-
-        case 6: {
-            Dashboard dashboard;
-
-            if (!dashboard.show(m_data->walletManager.getAllWallets())) {
-                std::cout << "Unable to display dashboard.\n";
-            }
-
-            return true;
-        }
 
         default:
             std::cout << "Invalid option. Please try again.\n";

@@ -580,16 +580,12 @@ bool testTransactionEditDeleteInsufficientBalance() {
 
 bool testDashboardIntegration() {
     const std::string input =
-        "6\n"
         "4\n1\nCash\n100000\n0\n"
         "4\n1\nBank\n200000\n0\n"
-        "6\n"
         "0\n";
 
     const std::string output = runCli(input);
     bool passed = true;
-
-    passed &= expectContains(output, "6. Dashboard", "Dashboard menu option");
 
     passed &= expectContains(output,
         "=== DASHBOARD ===\n"
@@ -597,9 +593,21 @@ bool testDashboardIntegration() {
         "No wallets available.",
         "Display empty dashboard");
 
-    passed &= expectContains(output, "Total balance: 300,000 VND", "Display total wallet balance");
-    passed &= expectContains(output, "100,000 VND | Cash", "Display cash wallet");
-    passed &= expectContains(output, "200,000 VND | Bank", "Display bank wallet");
+    passed &= expectContains(output,
+        "Total balance: 100,000 VND",
+        "Refresh dashboard after creating first wallet");
+
+    passed &= expectContains(output,
+        "Total balance: 300,000 VND",
+        "Display total wallet balance");
+
+    passed &= expectContains(output,
+        "100,000 VND | Cash",
+        "Display cash wallet");
+
+    passed &= expectContains(output,
+        "200,000 VND | Bank",
+        "Display bank wallet");
 
     return passed;
 }
@@ -616,7 +624,6 @@ bool testStatisticsIntegration() {
         "4\n2026\n"
         "5\n2026\n"
         "0\n"
-        "6\n"
         "0\n";
 
     const std::string output = runCli(input);
