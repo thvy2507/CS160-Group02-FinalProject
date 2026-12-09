@@ -201,6 +201,17 @@ bool PersistenceManager::saveAll(const ApplicationData& data) const {
             return false;
         }
 
+        // Validate the existing snapshot before replacing it.
+        if (result == LoadResult::SUCCESS) {
+            ApplicationData existingData;
+
+            const fs::path current = fs::path(m_dataDirectory) / CURRENT_DIRECTORY;
+
+            if (!loadDataset(existingData, current)) {
+                return false;
+            }
+        }
+
         const fs::path root(m_dataDirectory);
         const fs::path current = root / CURRENT_DIRECTORY;
         const fs::path staging = root / STAGING_DIRECTORY;

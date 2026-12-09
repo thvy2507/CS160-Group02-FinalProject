@@ -138,6 +138,15 @@ void testCorruptedDataset(const fs::path& root) {
     assert(data->walletManager.getWalletName(1) == "Current Wallet");
     assert(data->walletManager.getWalletBalance(1) == 1000);
 
+    // Saving must not overwrite an existing corrupted snapshot.
+    assert(!persistence.saveAll(*data));
+
+    // Preserve the corrupted file for investigation or recovery.
+    assert(fs::file_size(directory / "current" / "recurring.bin") == 0);
+
+    assert(!fs::exists(directory / "staging"));
+    assert(!fs::exists(directory / "backup"));
+
     delete data;
 }
 
