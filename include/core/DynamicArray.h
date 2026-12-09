@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <limits>
 #include <stdexcept>
 
 template <typename T>
@@ -127,6 +128,10 @@ public:
 private:
     // Private Helpers
     void grow() {
+        if (m_capacity > std::numeric_limits<int>::max() / 2) {
+            throw std::length_error("DynamicArray capacity overflow");
+        }
+
         int newCapacity = m_capacity * 2;
         T* newData = new T[newCapacity];
 
