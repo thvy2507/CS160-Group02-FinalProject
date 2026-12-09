@@ -278,6 +278,57 @@ void testSnapshotReplacement(const fs::path& root) {
     delete restored;
 }
 
+void testBackupRecovery(const fs::path& root) {
+    for (bool hasStaging : {false, true}) {
+        const fs::path directory = root / (hasStaging ? "recovery_with_staging"
+                                                      : "recovery_without_staging");
+
+        PersistenceManager persistence(directory.string());
+
+        ApplicationData saved;
+
+        assert(saved.walletManager.addWallet("Cash", 1000) == 1);
+        assert(persistence.saveAll(saved));
+
+        // Simulate interruption during snapshot publication.
+        fs::rename(directory / "current", directory / "backup");
+
+        if (hasStaging) {
+            assert(fs::create_directory(directory / "staging"));
+
+            std::ofstream file(directory / "staging" / "wallets.bin", std::ios::binary);
+
+            assert(file);
+            file << "unfinished snapshot";
+        }
+
+        ApplicationData* restored = new ApplicationData();
+
+        // Recover the last committed snapshot.
+        assert(persistence.loadAll(restored) == LoadResult::SUCCESS);
+
+        assert(restored->walletManager.getWalletName(1) == "Cash");
+        assert(restored->walletManager.getWalletBalance(1) == 1000);
+
+        assert(fs::is_directory(directory / "current"));
+        assert(!fs::exists(directory / "backup"));
+        assert(!fs::exists(directory / "staging"));
+
+        if (hasStaging) {
+            assert(fs::is_regular_file(directory / "staging.abandoned" / "wallets.bin"));
+        }
+
+        // The recovered application must remain usable.
+        assert(restored->walletManager.deposit(1, 500));
+        assert(persistence.saveAll(*restored));
+
+        assert(persistence.loadAll(restored) == LoadResult::SUCCESS);
+        assert(restored->walletManager.getWalletBalance(1) == 1500);
+
+        delete restored;
+    }
+}
+
 int main() {
     const fs::path root = createTestDirectory();
 
@@ -304,9 +355,12 @@ int main() {
     testSnapshotReplacement(root);
     std::cout << "PASS: Replace saved snapshot successfully\n";
 
+    testBackupRecovery(root);
+    std::cout << "PASS: Recover interrupted application snapshots\n";
+
     fs::remove_all(root);
 
-    std::cout << "\nAll 7 application persistence test groups passed!\n";
+    std::cout << "\nAll 8 application persistence test groups passed!\n";
 
     return 0;
 }

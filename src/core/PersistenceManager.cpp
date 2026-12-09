@@ -19,6 +19,7 @@ namespace {
     constexpr char CURRENT_DIRECTORY[] = "current";
     constexpr char STAGING_DIRECTORY[] = "staging";
     constexpr char BACKUP_DIRECTORY[] = "backup";
+    constexpr char ABANDONED_DIRECTORY[] = "staging.abandoned";
 
     // Dataset File Names
     struct FilePair {
@@ -128,6 +129,47 @@ namespace {
         }
     }
 
+    bool recoverBackup(ApplicationData& data, const fs::path& root) {
+        const fs::path current = root / CURRENT_DIRECTORY;
+        const fs::path staging = root / STAGING_DIRECTORY;
+        const fs::path backup = root / BACKUP_DIRECTORY;
+        const fs::path abandoned = root / ABANDONED_DIRECTORY;
+
+        std::error_code error;
+
+        if (!fs::is_directory(fs::symlink_status(root, error)) || error) {
+            return false;
+        }
+
+        // Recover only when current is missing.
+        if (!isPathMissing(current) || !hasCompleteDataset(backup) || hasLegacyFiles(root)) {
+            return false;
+        }
+
+        // Validate backup before modifying any files.
+        if (!loadDataset(data, backup)) {
+            return false;
+        }
+
+        // Preserve any unfinished staging snapshot.
+        if (!isPathMissing(staging)) {
+            if (!fs::is_directory(fs::symlink_status(staging, error)) || error || !isPathMissing(abandoned)) {
+                return false;
+            }
+
+            fs::rename(staging, abandoned, error);
+
+            if (error) {
+                return false;
+            }
+        }
+
+        // Restore the last committed snapshot.
+        fs::rename(backup, current, error);
+
+        return !error;
+    }
+
     bool publishSnapshot(const fs::path& current, const fs::path& staging, const fs::path& backup, bool hasCurrent) {
         std::error_code error;
 
@@ -170,18 +212,26 @@ LoadResult PersistenceManager::loadAll(ApplicationData*& data) const {
     try {
         LoadResult result = inspectDataset();
 
-        if (result != LoadResult::SUCCESS) {
+        if (result == LoadResult::FIRST_RUN) {
             return result;
         }
 
         candidate = new ApplicationData();
 
-        const fs::path directory = fs::path(m_dataDirectory) / CURRENT_DIRECTORY;
+        const fs::path root(m_dataDirectory);
 
-        if (!loadDataset(*candidate, directory)) {
-            delete candidate;
-            return LoadResult::FAILED;
+        if (result == LoadResult::SUCCESS) {
+            if (!loadDataset(*candidate, root / CURRENT_DIRECTORY)) {
+                delete candidate;
+                return LoadResult::FAILED;
+            }
+        } else {
+            if (!recoverBackup(*candidate, root)) {
+                delete candidate;
+                return LoadResult::FAILED;
+            }
         }
+
     } catch (...) {
         delete candidate;
         return LoadResult::FAILED;
