@@ -174,7 +174,8 @@ void testFailedSave(const fs::path& root) {
     assert(restored->walletManager.getWalletBalance(1) == 1000);
 
     assert(data.walletManager.getWalletBalance(1) == 1500);
-    assert(fs::is_directory(directory / "staging"));
+    assert(!fs::exists(directory / "staging"));
+    assert(fs::is_directory(directory / "staging.abandoned"));
 
     delete restored;
 }
@@ -329,6 +330,58 @@ void testBackupRecovery(const fs::path& root) {
     }
 }
 
+void testStaleSnapshotRecovery(const fs::path& root) {
+    const fs::path directory = root / "stale_snapshots";
+
+    PersistenceManager persistence(directory.string());
+
+    ApplicationData saved;
+
+    assert(saved.walletManager.addWallet("Cash", 1000) == 1);
+    assert(persistence.saveAll(saved));
+
+    // Preserve an older snapshot.
+    fs::copy(directory / "current", directory / "previous", fs::copy_options::recursive);
+
+    assert(saved.walletManager.deposit(1, 500));
+    assert(persistence.saveAll(saved));
+
+    // Simulate leftover directories.
+    fs::rename(directory / "previous", directory / "backup");
+
+    assert(fs::create_directory(directory / "staging"));
+
+    // Simulate archives from previous recoveries.
+    assert(fs::create_directory(directory / "staging.abandoned"));
+    assert(fs::create_directory(directory / "backup.abandoned"));
+
+    ApplicationData* restored = new ApplicationData();
+
+    assert(persistence.loadAll(restored) == LoadResult::SUCCESS);
+
+    // Always prioritize the committed current snapshot.
+    assert(restored->walletManager.getWalletBalance(1) == 1500);
+
+    // Remove conflicts without overwriting previous archives.
+    assert(!fs::exists(directory / "staging"));
+    assert(!fs::exists(directory / "backup"));
+
+    assert(fs::is_directory(directory / "staging.abandoned"));
+    assert(fs::is_directory(directory / "backup.abandoned"));
+
+    assert(fs::is_directory(directory / "staging.abandoned.1"));
+    assert(fs::is_regular_file(directory / "backup.abandoned.1" / "wallets.bin"));
+
+    // Verify that saving works again.
+    assert(restored->walletManager.deposit(1, 500));
+    assert(persistence.saveAll(*restored));
+
+    assert(persistence.loadAll(restored) == LoadResult::SUCCESS);
+    assert(restored->walletManager.getWalletBalance(1) == 2000);
+
+    delete restored;
+}
+
 int main() {
     const fs::path root = createTestDirectory();
 
@@ -358,9 +411,12 @@ int main() {
     testBackupRecovery(root);
     std::cout << "PASS: Recover interrupted application snapshots\n";
 
+    testStaleSnapshotRecovery(root);
+    std::cout << "PASS: Recover stale snapshot directories\n";
+
     fs::remove_all(root);
 
-    std::cout << "\nAll 8 application persistence test groups passed!\n";
+    std::cout << "\nAll 9 application persistence test groups passed!\n";
 
     return 0;
 }

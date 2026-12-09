@@ -117,36 +117,72 @@ void testExitSaveFailure(const fs::path& root) {
     const fs::path directory = root / "save_failure";
 
     bool success = false;
-
-    runPersistentCli("4\n1\nCash\n100000\n"
-                     "0\n",
-                     directory, success);
-
+    runPersistentCli("4\n1\nCash\n100000\n0\n", directory, success);
     assert(success);
 
-    // Block snapshot replacement.
-    assert(fs::create_directory(directory / "staging"));
+    // Inject a save obstruction after startup loading.
+    class StagingFailureInput : public std::streambuf {
+    public:
+        explicit StagingFailureInput(const fs::path& directory)
+            : m_directory(directory) {
+            setg(m_input, m_input, m_input + sizeof(m_input) - 1);
+        }
 
-    const std::string output = runPersistentCli("4\n1\nBank\n50000\n"
-                                                "0\n",
-                                                directory, success);
+    protected:
+        int_type underflow() override {
+            if (m_injected) {
+                return traits_type::eof();
+            }
+
+            assert(fs::create_directory(m_directory / "staging"));
+            m_injected = true;
+
+            setg(m_exit, m_exit, m_exit + sizeof(m_exit) - 1);
+
+            return traits_type::to_int_type(*gptr());
+        }
+
+    private:
+        fs::path m_directory;
+        bool m_injected = false;
+
+        char m_input[16] = "4\n1\nBank\n50000\n";
+        char m_exit[3] = "0\n";
+    };
+
+    StagingFailureInput inputStream(directory);
+    std::ostringstream outputStream;
+
+    std::streambuf* oldInput = std::cin.rdbuf(&inputStream);
+    std::streambuf* oldOutput = std::cout.rdbuf(outputStream.rdbuf());
+
+    {
+        FinanceManager manager;
+        success = manager.runWithPersistence(directory.string());
+    }
+
+    std::cin.rdbuf(oldInput);
+    std::cout.rdbuf(oldOutput);
+
+    const std::string output = outputStream.str();
 
     assert(!success);
 
     assert(output.find("Application data loaded successfully.") != std::string::npos);
+    assert(output.find("Wallet added successfully. ID: 2") != std::string::npos);
     assert(output.find("Unable to save application data.") != std::string::npos);
+    assert(output.find("Application data saved successfully.") == std::string::npos);
     assert(fs::is_directory(directory / "staging"));
 
     // Remove the obstruction and verify the original snapshot.
     assert(fs::remove(directory / "staging"));
 
-    const std::string restoredOutput = runPersistentCli("4\n2\n"
-                                                        "0\n",
-                                                        directory, success);
+    const std::string restoredOutput = runPersistentCli("4\n2\n0\n", directory, success);
 
     assert(success);
 
     assert(restoredOutput.find("ID: 1 | Name: Cash | Balance: 100000") != std::string::npos);
+
     assert(restoredOutput.find("Name: Bank") == std::string::npos);
 }
 
