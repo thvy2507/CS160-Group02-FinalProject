@@ -128,6 +128,74 @@ namespace {
         }
     }
 
+    bool archiveSnapshot(const fs::path& directory) {
+        if (isPathMissing(directory)) {
+            return true;
+        }
+
+        std::error_code error;
+
+        if (!fs::is_directory(fs::symlink_status(directory, error)) ||
+            error) {
+            return false;
+        }
+
+        for (int suffix = 0; suffix < 10000; suffix++) {
+            fs::path archived = directory;
+            archived += ".abandoned";
+
+            if (suffix > 0) {
+                archived += "." + std::to_string(suffix);
+            }
+
+            const fs::file_status status = fs::symlink_status(archived, error);
+
+            if (status.type() == fs::file_type::not_found && (!error || error == std::errc::no_such_file_or_directory)) {
+                fs::rename(directory, archived, error);
+
+                return !error;
+            }
+
+            if (error) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    bool recoverBackup(ApplicationData& data, const fs::path& root) {
+        const fs::path current = root / CURRENT_DIRECTORY;
+        const fs::path staging = root / STAGING_DIRECTORY;
+        const fs::path backup = root / BACKUP_DIRECTORY;
+
+        std::error_code error;
+
+        if (!fs::is_directory(fs::symlink_status(root, error)) || error) {
+            return false;
+        }
+
+        // Recover only when current is missing.
+        if (!isPathMissing(current) || !hasCompleteDataset(backup) || hasLegacyFiles(root)) {
+            return false;
+        }
+
+        // Validate backup before modifying any files.
+        if (!loadDataset(data, backup)) {
+            return false;
+        }
+
+        // Preserve any unfinished staging snapshot.
+        if (!archiveSnapshot(staging)) {
+            return false;
+        }
+
+        // Restore the last committed snapshot.
+        fs::rename(backup, current, error);
+
+        return !error;
+    }
+
     bool publishSnapshot(const fs::path& current, const fs::path& staging, const fs::path& backup, bool hasCurrent) {
         std::error_code error;
 
@@ -170,18 +238,26 @@ LoadResult PersistenceManager::loadAll(ApplicationData*& data) const {
     try {
         LoadResult result = inspectDataset();
 
-        if (result != LoadResult::SUCCESS) {
+        if (result == LoadResult::FIRST_RUN) {
             return result;
         }
 
         candidate = new ApplicationData();
 
-        const fs::path directory = fs::path(m_dataDirectory) / CURRENT_DIRECTORY;
+        const fs::path root(m_dataDirectory);
 
-        if (!loadDataset(*candidate, directory)) {
-            delete candidate;
-            return LoadResult::FAILED;
+        if (result == LoadResult::SUCCESS) {
+            if (!loadDataset(*candidate, root / CURRENT_DIRECTORY) || !archiveSnapshot(root / STAGING_DIRECTORY) || !archiveSnapshot(root / BACKUP_DIRECTORY)) {
+                delete candidate;
+                return LoadResult::FAILED;
+            }
+        } else {
+            if (!recoverBackup(*candidate, root)) {
+                delete candidate;
+                return LoadResult::FAILED;
+            }
         }
+
     } catch (...) {
         delete candidate;
         return LoadResult::FAILED;
@@ -199,6 +275,17 @@ bool PersistenceManager::saveAll(const ApplicationData& data) const {
 
         if (result == LoadResult::FAILED) {
             return false;
+        }
+
+        // Validate the existing snapshot before replacing it.
+        if (result == LoadResult::SUCCESS) {
+            ApplicationData existingData;
+
+            const fs::path current = fs::path(m_dataDirectory) / CURRENT_DIRECTORY;
+
+            if (!loadDataset(existingData, current)) {
+                return false;
+            }
         }
 
         const fs::path root(m_dataDirectory);
