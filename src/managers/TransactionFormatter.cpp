@@ -13,6 +13,7 @@
 #include "managers/ExpenseCategoryManager.h"
 #include "managers/IncomeSourceManager.h"
 #include "managers/WalletManager.h"
+#include "statistics/NumberFormatter.h"
 
 namespace {
 
@@ -48,7 +49,14 @@ std::string TransactionFormatter::formatDate(const Date& date) {
 }
 
 std::string TransactionFormatter::formatMoney(long long amount) {
-    return std::to_string(amount) + " VND";
+    std::string text;
+
+    // Uses the same formatter as the statistics reports (50000 -> "50,000 VND")
+    if (!NumberFormatter::formatMoney(amount, text)) {
+        return std::to_string(amount) + " VND";
+    }
+
+    return text;
 }
 
 std::string TransactionFormatter::getTypeName(TransactionType type) {
