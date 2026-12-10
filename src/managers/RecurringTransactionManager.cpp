@@ -16,6 +16,7 @@
 #include "core/BinaryIO.h"
 #include "managers/ExpenseCategoryManager.h"
 #include "managers/IncomeSourceManager.h"
+#include "managers/TransactionFormatter.h"
 #include "managers/TransactionManager.h"
 #include "managers/WalletManager.h"
 #include "models/Expense.h"
@@ -122,33 +123,37 @@ RecurringTransaction copyWithId(const RecurringTransaction& source, int id) {
     return copy;
 }
 
-void printDate(const Date& date) {
-    std::cout << date.getDay() << "/" << date.getMonth() << "/" << date.getYear();
-}
-
-void printRecurring(const RecurringTransaction& recurring) {
-    const char* typeName =
-        (recurring.getType() == TransactionType::INCOME) ? "Income" : "Expense";
-
+// Prints one recurring transaction on one line.
+// The first fields (ID, type, wallet, source/category, amount, description)
+// follow the same order as a normal transaction; the schedule comes after them.
+void printRecurring(const RecurringTransaction& recurring,
+                    const WalletManager* walletManager,
+                    const IncomeSourceManager* incomeSourceManager,
+                    const ExpenseCategoryManager* expenseCategoryManager) {
     std::cout << "ID: " << recurring.getId()
-              << " | " << typeName
-              << " | Day " << recurring.getDayOfMonth() << " of each month"
-              << " | Wallet: " << recurring.getWalletId()
-              << " | " << recurring.getAmount() << " VND"
+              << " | " << TransactionFormatter::getTypeName(recurring.getType())
+              << " | Wallet: "
+              << TransactionFormatter::getWalletLabel(walletManager, recurring.getWalletId())
+              << " | "
+              << TransactionFormatter::getReferenceText(recurring.getType(),
+                                                        recurring.getSourceOrCategoryId(),
+                                                        incomeSourceManager,
+                                                        expenseCategoryManager)
+              << " | " << TransactionFormatter::formatMoney(recurring.getAmount())
               << " | " << recurring.getDescription()
-              << " | Start: ";
-    printDate(recurring.getStartDate());
+              << " | Day " << recurring.getDayOfMonth() << " of each month"
+              << " | Start: " << TransactionFormatter::formatDate(recurring.getStartDate())
+              << " | End: ";
 
-    std::cout << " | End: ";
     if (recurring.hasEndDate()) {
-        printDate(recurring.getEndDate());
+        std::cout << TransactionFormatter::formatDate(recurring.getEndDate());
     } else {
         std::cout << "none";
     }
 
     std::cout << " | Last generated: ";
     if (recurring.hasLastGeneratedDate()) {
-        printDate(recurring.getLastGeneratedDate());
+        std::cout << TransactionFormatter::formatDate(recurring.getLastGeneratedDate());
     } else {
         std::cout << "never";
     }
@@ -225,6 +230,10 @@ bool generateForOne(RecurringTransaction& recurring, const Date& asOfDate, Trans
 
         if (shouldGenerate(recurring, occurrence)) {
             if (!addGeneratedTransaction(recurring, occurrence, transactionManager)) {
+                // Stop here; the same month is tried again the next time generation runs
+                std::cout << "Could not generate recurring transaction ID " << recurring.getId()
+                          << " for " << TransactionFormatter::formatDate(occurrence)
+                          << " (check the wallet balance and the wallet, source or category).\n";
                 return false;
             }
 
@@ -502,7 +511,8 @@ void RecurringTransactionManager::viewAllRecurringTransactions() const {
     }
 
     for (int i = 0; i < m_recurringTransactions.size(); ++i) {
-        printRecurring(m_recurringTransactions[i]);
+        printRecurring(m_recurringTransactions[i], m_walletManager,
+                       m_incomeSourceManager, m_expenseCategoryManager);
     }
 }
 
@@ -512,7 +522,8 @@ bool RecurringTransactionManager::viewRecurringTransaction(int id) const {
         return false;
     }
 
-    printRecurring(*recurring);
+    printRecurring(*recurring, m_walletManager,
+                   m_incomeSourceManager, m_expenseCategoryManager);
     return true;
 }
 
