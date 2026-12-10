@@ -17,6 +17,7 @@
 #include "core/Date.h"
 #include "managers/ExpenseCategoryManager.h"
 #include "managers/IncomeSourceManager.h"
+#include "managers/TransactionFormatter.h"
 #include "managers/WalletManager.h"
 
 namespace {
@@ -64,16 +65,33 @@ bool expenseCategoryIdKnown(const ExpenseCategoryManager* categoryManager, int i
 }
 
 // Output Helpers
-void printTransaction(const Transaction& transaction) {
-    const Date date = transaction.getDate();
-    const char* typeName =
-        (transaction.getType() == TransactionType::INCOME) ? "Income" : "Expense";
+// Prints one transaction on one line.
+// The user sees names (wallet, source or category); the IDs stay inside the
+// objects and in the binary files.
+void printTransaction(const Transaction& transaction,
+                      const WalletManager* walletManager,
+                      const IncomeSourceManager* incomeSourceManager,
+                      const ExpenseCategoryManager* expenseCategoryManager) {
+    // Income and Expense store their reference in different classes
+    int sourceOrCategoryId = Transaction::INVALID_ID;
+
+    if (transaction.getType() == TransactionType::INCOME) {
+        sourceOrCategoryId = static_cast<const Income&>(transaction).getIncomeSourceId();
+    } else {
+        sourceOrCategoryId = static_cast<const Expense&>(transaction).getExpenseCategoryId();
+    }
 
     std::cout << "ID: " << transaction.getId()
-              << " | " << typeName
-              << " | " << date.getDay() << "/" << date.getMonth() << "/" << date.getYear()
-              << " | Wallet: " << transaction.getWalletId()
-              << " | " << transaction.getAmount() << " VND"
+              << " | " << TransactionFormatter::getTypeName(transaction.getType())
+              << " | " << TransactionFormatter::formatDate(transaction.getDate())
+              << " | Wallet: "
+              << TransactionFormatter::getWalletLabel(walletManager, transaction.getWalletId())
+              << " | "
+              << TransactionFormatter::getReferenceText(transaction.getType(),
+                                                        sourceOrCategoryId,
+                                                        incomeSourceManager,
+                                                        expenseCategoryManager)
+              << " | " << TransactionFormatter::formatMoney(transaction.getAmount())
               << " | " << transaction.getDescription()
               << "\n";
 }
@@ -280,7 +298,8 @@ void TransactionManager::viewAllTransactions() const {
     }
 
     for (int i = 0; i < m_transactions.size(); ++i) {
-        printTransaction(*m_transactions[i]);
+        printTransaction(*m_transactions[i], m_walletManager,
+                         m_incomeSourceManager, m_expenseCategoryManager);
     }
 }
 
@@ -290,7 +309,8 @@ bool TransactionManager::viewTransaction(int id) const {
         return false;
     }
 
-    printTransaction(*transaction);
+    printTransaction(*transaction, m_walletManager,
+                     m_incomeSourceManager, m_expenseCategoryManager);
     return true;
 }
 
