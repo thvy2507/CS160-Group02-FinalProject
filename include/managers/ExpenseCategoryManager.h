@@ -1,10 +1,9 @@
 /**
  * @file ExpenseCategoryManager.h
  * @author TV2
- * @brief Manages expense categories
+ * @brief Manages expense categories, historical lookup, and V2 binary persistence
  */
-#ifndef MANAGERS_EXPENSE_CATEGORY_MANAGER_H
-#define MANAGERS_EXPENSE_CATEGORY_MANAGER_H
+#pragma once
 
 #include <string>
 
@@ -27,7 +26,7 @@ public:
     ExpenseCategory* getExpenseCategoryById(int categoryId);
     const ExpenseCategory* getExpenseCategoryById(int categoryId) const;
     std::string getExpenseCategoryName(int categoryId) const;
-    const ExpenseCategory* getHistoricalExpenseCategory(int categoryId) const;
+    const ExpenseCategory* getStoredExpenseCategoryById(int categoryId) const;
 
     const DynamicArray<ExpenseCategory>& getAllExpenseCategories() const;
     int getActiveCount() const;
@@ -39,5 +38,3 @@ private:
     DynamicArray<ExpenseCategory> m_categories;
     int m_nextId;
 };
-
-#endif

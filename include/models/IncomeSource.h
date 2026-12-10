@@ -1,17 +1,17 @@
 /**
  * @file IncomeSource.h
  * @author TV2
- * @brief IncomeSource model definition
+ * @brief Represents an income source
  */
 #ifndef MODELS_INCOME_SOURCE_H
 #define MODELS_INCOME_SOURCE_H
 
-#include <cstdint>
 #include <string>
 
 class IncomeSource {
 public:
     static constexpr int INVALID_ID = 0;
+
     IncomeSource();
     IncomeSource(int id, const std::string& name, bool isDeleted = false);
 

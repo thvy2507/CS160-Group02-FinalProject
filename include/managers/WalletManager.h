@@ -1,10 +1,9 @@
 /**
  * @file WalletManager.h
  * @author TV2
- * @brief Manages wallets and their balances
+ * @brief Manages wallets, balances, historical lookup, and V2 binary persistence
  */
-#ifndef MANAGERS_WALLET_MANAGER_H
-#define MANAGERS_WALLET_MANAGER_H
+#pragma once
 
 #include <string>
 
@@ -16,37 +15,40 @@ public:
     WalletManager();
     ~WalletManager() = default;
 
+    // RAM-only CRUD operations (snapshot persistence handled by PersistenceManager)
     int addWallet(const std::string& name, Money initialBalance = 0);
     bool editWalletName(int walletId, const std::string& newName);
     bool deleteWallet(int walletId);
     void viewAllWallets() const;
 
+    // Search and active/historical access
     bool exists(int walletId) const;
     int findIndexById(int walletId) const;
     int findIndexByName(const std::string& name) const;
     Wallet* getWalletById(int walletId);
     const Wallet* getWalletById(int walletId) const;
     std::string getWalletName(int walletId) const;
-    const Wallet* getHistoricalWallet(int walletId) const;
+    const Wallet* getStoredWalletById(int walletId) const;
 
     const DynamicArray<Wallet>& getAllWallets() const;
     int getActiveWalletCount() const;
 
+    // Balance operations with single-wallet and total-balance overflow checks
     Money getWalletBalance(int walletId) const;
     Money getTotalBalance() const;
     bool canWithdraw(int walletId, Money amount, bool allowNegative = false) const;
-    
     bool deposit(int walletId, Money amount);
     bool withdraw(int walletId, Money amount, bool allowNegative = false);
     bool adjustBalance(int walletId, Money delta);
     bool applyBalanceChanges(int walletId, Money delta);
 
+    // Binary Format V2 (20-byte header + persistent nextId + field-by-field I/O)
     bool loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath);
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
 
 private:
+    bool wouldExceedTotalBalanceOverflow(int walletId, Money delta) const;
+
     DynamicArray<Wallet> m_wallets;
     int m_nextId;
 };
-
-#endif

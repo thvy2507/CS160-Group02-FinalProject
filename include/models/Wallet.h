@@ -1,7 +1,7 @@
 /**
  * @file Wallet.h
  * @author TV2
- * @brief Wallet model definition
+ * @brief Represents a user wallet and its balance
  */
 #ifndef MODELS_WALLET_H
 #define MODELS_WALLET_H
@@ -14,9 +14,10 @@ using Money = int64_t;
 class Wallet {
 public:
     static constexpr int INVALID_ID = 0;
+
     Wallet();
     Wallet(int id, const std::string& name, Money initialBalance = 0);
-    Wallet(int id, const std::string& name, Money initialBalance, Money currentBalance, bool isDeleted = false);
+    Wallet(int id, const std::string& name, Money initialBalance, Money balance, bool isDeleted = false);
 
     int getId() const;
     const std::string& getName() const;

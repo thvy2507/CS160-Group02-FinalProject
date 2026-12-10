@@ -1,48 +1,83 @@
 /**
  * @file test_master_data.cpp
  * @author TV2
- * @brief Integration tests for Final Master Data features
+ * @brief Unit and integration tests for Master Data module (V2 binary format & RAM CRUD)
  */
-#include <iostream>
 #include <cassert>
+#include <iostream>
+#include <limits>
 
-#include "managers/WalletManager.h"
-#include "managers/IncomeSourceManager.h"
 #include "managers/ExpenseCategoryManager.h"
+#include "managers/IncomeSourceManager.h"
+#include "managers/WalletManager.h"
 
 int main() {
-    std::cout << "--- TEST: FINAL MASTER DATA SYNC ---\n";
+    const std::string walletRecPath = "test_wallets.bin";
+    const std::string walletPoolPath = "test_walletNames.bin";
+    const std::string sourceRecPath = "test_sources.bin";
+    const std::string sourcePoolPath = "test_sourceNames.bin";
+    const std::string categoryRecPath = "test_categories.bin";
+    const std::string categoryPoolPath = "test_categoryNames.bin";
 
-    std::string dat = "test_final_wallets.bin";
-    std::string pool = "test_final_walletNames.bin";
+    WalletManager wm;
+    IncomeSourceManager ism;
+    ExpenseCategoryManager ecm;
 
-    {
-        WalletManager wm;
-        int id1 = wm.addWallet("Cash", 1000);
-        int id2 = wm.addWallet("Card", 5000);
-        
-        assert(wm.deleteWallet(id1));
-        assert(!wm.exists(id1));
-        
-        assert(wm.saveToBinary(dat, pool));
-    }
+    int w1 = wm.addWallet("Cash", 100000);
+    int w2 = wm.addWallet("Bank", 200000);
+    assert(w1 == 1);
+    assert(w2 == 2);
+    assert(wm.getTotalBalance() == 300000);
 
-    {
-        WalletManager wm2;
-        assert(wm2.loadFromBinary(dat, pool));
-        
-        assert(wm2.getActiveWalletCount() == 1);
-        
-        const Wallet* hist = wm2.getHistoricalWallet(1);
-        assert(hist != nullptr && hist->getName() == "Cash");
+    // Total balance overflow check
+    Money nearMax = std::numeric_limits<Money>::max() - 250000;
+    assert(!wm.deposit(w1, nearMax));
+    assert(wm.getWalletBalance(w1) == 100000);
+    assert(wm.getTotalBalance() == 300000);
 
-        assert(wm2.applyBalanceChanges(1, 300));
-        assert(wm2.getHistoricalWallet(1)->getBalance() == 1300);
+    // Soft delete and stored lookup
+    assert(wm.deleteWallet(w1));
+    assert(!wm.exists(w1));
+    assert(wm.getStoredWalletById(w1) != nullptr);
+    assert(wm.getStoredWalletById(w1)->getName() == "Cash");
 
-        int id3 = wm2.addWallet("Savings", 0);
-        assert(id3 == 3);
-    }
+    // applyBalanceChanges for historical transaction edit/delete
+    assert(wm.applyBalanceChanges(w1, 50000));
+    assert(wm.getStoredWalletById(w1)->getBalance() == 150000);
 
-    std::cout << "ALL FINAL TESTS PASSED.\n";
+    int s1 = ism.addIncomeSource("Salary");
+    assert(s1 == 1);
+    assert(ism.deleteIncomeSource(s1));
+    assert(ism.getStoredIncomeSourceById(s1) != nullptr);
+
+    int c1 = ecm.addExpenseCategory("Food");
+    assert(c1 == 1);
+    assert(ecm.deleteExpenseCategory(c1));
+    assert(ecm.getStoredExpenseCategoryById(c1) != nullptr);
+
+    assert(wm.saveToBinary(walletRecPath, walletPoolPath));
+    assert(ism.saveToBinary(sourceRecPath, sourcePoolPath));
+    assert(ecm.saveToBinary(categoryRecPath, categoryPoolPath));
+
+    WalletManager wmLoaded;
+    IncomeSourceManager ismLoaded;
+    ExpenseCategoryManager ecmLoaded;
+
+    assert(wmLoaded.loadFromBinary(walletRecPath, walletPoolPath));
+    assert(ismLoaded.loadFromBinary(sourceRecPath, sourcePoolPath));
+    assert(ecmLoaded.loadFromBinary(categoryRecPath, categoryPoolPath));
+
+    // Persistent nextId check
+    assert(wmLoaded.addWallet("E-Wallet", 10000) == 3);
+    assert(ismLoaded.addIncomeSource("Freelance") == 2);
+    assert(ecmLoaded.addExpenseCategory("Transport") == 2);
+
+    // Stored historical records preserved after reload
+    assert(wmLoaded.getStoredWalletById(w1) != nullptr);
+    assert(wmLoaded.getStoredWalletById(w1)->getBalance() == 150000);
+    assert(ismLoaded.getStoredIncomeSourceById(s1) != nullptr);
+    assert(ecmLoaded.getStoredExpenseCategoryById(c1) != nullptr);
+
+    std::cout << "All Master Data V2 tests passed.\n";
     return 0;
 }

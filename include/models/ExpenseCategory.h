@@ -1,17 +1,17 @@
 /**
  * @file ExpenseCategory.h
  * @author TV2
- * @brief ExpenseCategory model definition
+ * @brief Represents an expense category
  */
 #ifndef MODELS_EXPENSE_CATEGORY_H
 #define MODELS_EXPENSE_CATEGORY_H
 
-#include <cstdint>
 #include <string>
 
 class ExpenseCategory {
 public:
     static constexpr int INVALID_ID = 0;
+
     ExpenseCategory();
     ExpenseCategory(int id, const std::string& name, bool isDeleted = false);
 

@@ -1,10 +1,9 @@
 /**
  * @file IncomeSourceManager.h
  * @author TV2
- * @brief Manages income sources
+ * @brief Manages income sources, historical lookup, and V2 binary persistence
  */
-#ifndef MANAGERS_INCOME_SOURCE_MANAGER_H
-#define MANAGERS_INCOME_SOURCE_MANAGER_H
+#pragma once
 
 #include <string>
 
@@ -27,7 +26,7 @@ public:
     IncomeSource* getIncomeSourceById(int sourceId);
     const IncomeSource* getIncomeSourceById(int sourceId) const;
     std::string getIncomeSourceName(int sourceId) const;
-    const IncomeSource* getHistoricalIncomeSource(int sourceId) const;
+    const IncomeSource* getStoredIncomeSourceById(int sourceId) const;
 
     const DynamicArray<IncomeSource>& getAllIncomeSources() const;
     int getActiveCount() const;
@@ -39,5 +38,3 @@ private:
     DynamicArray<IncomeSource> m_sources;
     int m_nextId;
 };
-
-#endif

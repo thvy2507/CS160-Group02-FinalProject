@@ -1,153 +1,219 @@
 /**
  * @file IncomeSourceManager.cpp
  * @author TV2
- * @brief Manages income sources implementation
+ * @brief Implements IncomeSourceManager operations and V2 binary serialization
  */
+#include "managers/IncomeSourceManager.h"
+
 #include <fstream>
 #include <iostream>
 
-#include "managers/IncomeSourceManager.h"
 #include "core/BinaryIO.h"
 
-IncomeSourceManager::IncomeSourceManager() : m_sources(), m_nextId(1) {}
+namespace {
+    constexpr int32_t SOURCE_FORMAT_VERSION = 2;
+    constexpr int32_t HEADER_RESERVED = 0;
+}
+
+IncomeSourceManager::IncomeSourceManager()
+    : m_sources(),
+      m_nextId(1) {}
 
 int IncomeSourceManager::addIncomeSource(const std::string& name) {
-    if (name.empty() || findIndexByName(name) != -1) return IncomeSource::INVALID_ID;
+    if (name.empty() || findIndexByName(name) != -1) {
+        return IncomeSource::INVALID_ID;
+    }
     int assignedId = m_nextId++;
-    m_sources.pushBack(IncomeSource(assignedId, name));
+    m_sources.add(IncomeSource(assignedId, name));
     return assignedId;
 }
 
 bool IncomeSourceManager::editIncomeSource(int sourceId, const std::string& newName) {
-    if (newName.empty()) return false;
+    if (newName.empty()) {
+        return false;
+    }
     int targetIdx = findIndexById(sourceId);
-    if (targetIdx == -1) return false;
+    if (targetIdx == -1) {
+        return false;
+    }
     int duplicateIdx = findIndexByName(newName);
-    if (duplicateIdx != -1 && duplicateIdx != targetIdx) return false;
-    m_sources[targetIdx].setName(newName);
-    return true;
+    if (duplicateIdx != -1 && duplicateIdx != targetIdx) {
+        return false;
+    }
+    return m_sources[targetIdx].setName(newName);
 }
 
 bool IncomeSourceManager::deleteIncomeSource(int sourceId) {
     int targetIdx = findIndexById(sourceId);
-    if (targetIdx == -1) return false;
+    if (targetIdx == -1) {
+        return false;
+    }
     m_sources[targetIdx].setDeleted(true);
     return true;
 }
 
 void IncomeSourceManager::viewAllIncomeSources() const {
-    for (int i = 0; i < m_sources.size(); ++i) {
-        if (!m_sources[i].isDeleted()) std::cout << "ID: " << m_sources[i].getId() << " | Name: " << m_sources[i].getName() << "\n";
+    for (int i = 0; i < m_sources.getSize(); ++i) {
+        if (!m_sources[i].isDeleted()) {
+            std::cout << "ID: " << m_sources[i].getId()
+                      << " | Name: " << m_sources[i].getName() << "\n";
+        }
     }
 }
-bool IncomeSourceManager::exists(int sourceId) const { return findIndexById(sourceId) != -1; }
+
+bool IncomeSourceManager::exists(int sourceId) const {
+    return findIndexById(sourceId) != -1;
+}
+
 int IncomeSourceManager::findIndexById(int sourceId) const {
-    for (int i = 0; i < m_sources.size(); ++i) {
-        if (!m_sources[i].isDeleted() && m_sources[i].getId() == sourceId) return i;
+    for (int i = 0; i < m_sources.getSize(); ++i) {
+        if (!m_sources[i].isDeleted() && m_sources[i].getId() == sourceId) {
+            return i;
+        }
     }
     return -1;
 }
+
 int IncomeSourceManager::findIndexByName(const std::string& name) const {
-    for (int i = 0; i < m_sources.size(); ++i) {
-        if (!m_sources[i].isDeleted() && m_sources[i].getName() == name) return i;
+    for (int i = 0; i < m_sources.getSize(); ++i) {
+        if (!m_sources[i].isDeleted() && m_sources[i].getName() == name) {
+            return i;
+        }
     }
     return -1;
 }
+
 IncomeSource* IncomeSourceManager::getIncomeSourceById(int sourceId) {
     int idx = findIndexById(sourceId);
     return (idx != -1) ? &m_sources[idx] : nullptr;
 }
+
 const IncomeSource* IncomeSourceManager::getIncomeSourceById(int sourceId) const {
     int idx = findIndexById(sourceId);
     return (idx != -1) ? &m_sources[idx] : nullptr;
 }
+
 std::string IncomeSourceManager::getIncomeSourceName(int sourceId) const {
     const IncomeSource* src = getIncomeSourceById(sourceId);
     return src ? src->getName() : "";
 }
-const IncomeSource* IncomeSourceManager::getHistoricalIncomeSource(int sourceId) const {
-    for (int i = 0; i < m_sources.size(); ++i) {
-        if (m_sources[i].getId() == sourceId) return &m_sources[i];
+
+const IncomeSource* IncomeSourceManager::getStoredIncomeSourceById(int sourceId) const {
+    for (int i = 0; i < m_sources.getSize(); ++i) {
+        if (m_sources[i].getId() == sourceId) {
+            return &m_sources[i];
+        }
     }
     return nullptr;
 }
 
-const DynamicArray<IncomeSource>& IncomeSourceManager::getAllIncomeSources() const { return m_sources; }
+const DynamicArray<IncomeSource>& IncomeSourceManager::getAllIncomeSources() const {
+    return m_sources;
+}
+
 int IncomeSourceManager::getActiveCount() const {
-    int c = 0;
-    for (int i = 0; i < m_sources.size(); ++i) if (!m_sources[i].isDeleted()) c++;
-    return c;
+    int count = 0;
+    for (int i = 0; i < m_sources.getSize(); ++i) {
+        if (!m_sources[i].isDeleted()) {
+            ++count;
+        }
+    }
+    return count;
 }
 
 bool IncomeSourceManager::saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const {
     std::ofstream recOut(recordFilePath, std::ios::binary | std::ios::trunc);
     std::ofstream poolOut(namePoolPath, std::ios::binary | std::ios::trunc);
-    if (!recOut || !poolOut) return false;
+    if (!recOut || !poolOut) {
+        return false;
+    }
 
+    // 20-byte header
     recOut.write("INCS", 4);
-    BinaryIO::writeInt32(recOut, 2);
-    BinaryIO::writeInt32(recOut, m_nextId);
-    BinaryIO::writeInt32(recOut, m_sources.getSize());
-    BinaryIO::writeInt32(recOut, 0);
+    if (!recOut.good()) return false;
+    if (!BinaryIO::writeInt32(recOut, SOURCE_FORMAT_VERSION)) return false;
+    if (!BinaryIO::writeInt32(recOut, static_cast<int32_t>(m_nextId))) return false;
+    if (!BinaryIO::writeInt32(recOut, static_cast<int32_t>(m_sources.getSize()))) return false;
+    if (!BinaryIO::writeInt32(recOut, HEADER_RESERVED)) return false;
 
     uint32_t currentPoolOffset = 0;
 
     for (int i = 0; i < m_sources.getSize(); ++i) {
-        const IncomeSource& c = m_sources[i];
-        
-        uint32_t nLen = static_cast<uint32_t>(c.getName().size());
-        
-        BinaryIO::writeInt32(recOut, c.getId());
-        BinaryIO::writeUint32(recOut, currentPoolOffset);
-        BinaryIO::writeUint32(recOut, nLen);
-        BinaryIO::writeUint8(recOut, c.isDeleted() ? 1 : 0);
+        const IncomeSource& src = m_sources[i];
+        const std::string& name = src.getName();
+        uint32_t nameLength = static_cast<uint32_t>(name.size());
 
-        if (nLen > 0) {
-            poolOut.write(c.getName().data(), nLen);
+        if (!BinaryIO::writeInt32(recOut, static_cast<int32_t>(src.getId()))) return false;
+        if (!BinaryIO::writeUint32(recOut, currentPoolOffset)) return false;
+        if (!BinaryIO::writeUint32(recOut, nameLength)) return false;
+        if (!BinaryIO::writeUint8(recOut, static_cast<uint8_t>(src.isDeleted() ? 1 : 0))) return false;
+
+        if (nameLength > 0) {
+            poolOut.write(name.data(), nameLength);
+            if (!poolOut.good()) return false;
         }
-        currentPoolOffset += nLen;
+        currentPoolOffset += nameLength;
     }
+
     return true;
 }
 
 bool IncomeSourceManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
-    if (!BinaryIO::fileExists(recordFilePath) || !BinaryIO::fileExists(namePoolPath)) return true;
-    
-    std::ifstream recIn(recordFilePath, std::ios::binary);
-    std::ifstream poolIn(namePoolPath, std::ios::binary);
-    if (!recIn || !poolIn) return false;
-
-    char magic[4];
-    if (!recIn.read(magic, 4) || std::string(magic, 4) != "INCS") return false;
-
-    int32_t version, nextId, recordCount, reserved;
-    if (!BinaryIO::readInt32(recIn, version) || version != 2) return false;
-    if (!BinaryIO::readInt32(recIn, nextId)) return false;
-    if (!BinaryIO::readInt32(recIn, recordCount)) return false;
-    if (!BinaryIO::readInt32(recIn, reserved)) return false;
-
-    DynamicArray<IncomeSource> tempSrcs;
-    
-    for (int32_t i = 0; i < recordCount; ++i) {
-        int32_t id;
-        uint32_t nOff, nLen;
-        uint8_t isDel;
-
-        if (!BinaryIO::readInt32(recIn, id)) return false;
-        if (!BinaryIO::readUint32(recIn, nOff)) return false;
-        if (!BinaryIO::readUint32(recIn, nLen)) return false;
-        if (!BinaryIO::readUint8(recIn, isDel)) return false;
-
-        std::string name(nLen, '\0');
-        if (nLen > 0) {
-            poolIn.seekg(nOff);
-            if (!poolIn.read(&name[0], nLen)) return false;
-        }
-
-        tempSrcs.pushBack(IncomeSource(id, name, isDel != 0));
+    if (!BinaryIO::fileExists(recordFilePath) || !BinaryIO::fileExists(namePoolPath)) {
+        return true;
     }
 
-    m_sources = tempSrcs;
-    m_nextId = nextId;
+    std::ifstream recIn(recordFilePath, std::ios::binary);
+    std::ifstream poolIn(namePoolPath, std::ios::binary);
+    if (!recIn || !poolIn) {
+        return false;
+    }
+
+    char magic[4];
+    if (!recIn.read(magic, 4) || std::string(magic, 4) != "INCS") {
+        return false;
+    }
+
+    int32_t version = 0;
+    int32_t nextId = 0;
+    int32_t recordCount = 0;
+    int32_t reserved = 0;
+
+    if (!BinaryIO::readInt32(recIn, version) || version != SOURCE_FORMAT_VERSION) return false;
+    if (!BinaryIO::readInt32(recIn, nextId) || nextId < 1) return false;
+    if (!BinaryIO::readInt32(recIn, recordCount) || recordCount < 0) return false;
+    if (!BinaryIO::readInt32(recIn, reserved)) return false;
+
+    DynamicArray<IncomeSource> loadedSources;
+    int maxSeenId = 0;
+
+    for (int32_t i = 0; i < recordCount; ++i) {
+        int32_t id = 0;
+        uint32_t nameOffset = 0;
+        uint32_t nameLength = 0;
+        uint8_t deletedFlag = 0;
+
+        if (!BinaryIO::readInt32(recIn, id)) return false;
+        if (!BinaryIO::readUint32(recIn, nameOffset)) return false;
+        if (!BinaryIO::readUint32(recIn, nameLength)) return false;
+        if (!BinaryIO::readUint8(recIn, deletedFlag)) return false;
+
+        std::string name(nameLength, '\0');
+        if (nameLength > 0) {
+            poolIn.clear();
+            poolIn.seekg(nameOffset, std::ios::beg);
+            if (!poolIn.read(&name[0], nameLength)) {
+                return false;
+            }
+        }
+
+        loadedSources.add(IncomeSource(id, name, deletedFlag != 0));
+        if (id > maxSeenId) {
+            maxSeenId = id;
+        }
+    }
+
+    m_sources = loadedSources;
+    m_nextId = (nextId > maxSeenId) ? nextId : (maxSeenId + 1);
     return true;
 }

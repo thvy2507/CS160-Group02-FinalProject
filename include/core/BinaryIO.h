@@ -1,30 +1,25 @@
 /**
  * @file BinaryIO.h
- * @author TV1 (Mocked for TV2)
- * @brief Binary I/O utilities for field-by-field serialization
+ * @author TV1
+ * @brief Field-by-field binary I/O helpers
  */
-#ifndef CORE_BINARY_IO_H
-#define CORE_BINARY_IO_H
+#pragma once
 
-#include <cstddef>
 #include <cstdint>
+#include <istream>
+#include <ostream>
 #include <string>
-#include <iostream>
 
 namespace BinaryIO {
-    bool fileExists(const std::string& filepath);
-    
-    // Field-by-field write utilities
-    bool writeInt32(std::ostream& os, int32_t val);
-    bool writeUint32(std::ostream& os, uint32_t val);
-    bool writeInt64(std::ostream& os, int64_t val);
-    bool writeUint8(std::ostream& os, uint8_t val);
+    bool fileExists(const std::string& filePath);
 
-    // Field-by-field read utilities
-    bool readInt32(std::istream& is, int32_t& val);
-    bool readUint32(std::istream& is, uint32_t& val);
-    bool readInt64(std::istream& is, int64_t& val);
-    bool readUint8(std::istream& is, uint8_t& val);
+    bool writeInt32(std::ostream& out, int32_t value);
+    bool writeUint32(std::ostream& out, uint32_t value);
+    bool writeInt64(std::ostream& out, int64_t value);
+    bool writeUint8(std::ostream& out, uint8_t value);
+
+    bool readInt32(std::istream& in, int32_t& value);
+    bool readUint32(std::istream& in, uint32_t& value);
+    bool readInt64(std::istream& in, int64_t& value);
+    bool readUint8(std::istream& in, uint8_t& value);
 }
-
-#endif
