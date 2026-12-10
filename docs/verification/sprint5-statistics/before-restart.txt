@@ -1,0 +1,538 @@
+﻿No saved data found. Starting a new session.
+=== DASHBOARD ===
+Total balance: 0 VND
+No wallets available.
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== WALLET MANAGEMENT =====
+1. Add Wallet
+2. View Wallets
+3. Edit Wallet
+4. Delete Wallet
+0. Back
+Choose an option: Wallet name: Initial balance (VND): Wallet added successfully. ID: 1
+=== DASHBOARD ===
+Total balance: 1,000,000 VND
+               Current balance | Wallet name
+                 1,000,000 VND | Cash
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== WALLET MANAGEMENT =====
+1. Add Wallet
+2. View Wallets
+3. Edit Wallet
+4. Delete Wallet
+0. Back
+Choose an option: Wallet name: Initial balance (VND): Wallet added successfully. ID: 2
+=== DASHBOARD ===
+Total balance: 3,000,000 VND
+               Current balance | Wallet name
+                 1,000,000 VND | Cash
+                 2,000,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== INCOME MANAGEMENT =====
+1. Add Income
+2. View Income
+3. Edit Income
+4. Delete Income
+5. Manage Income Sources
+0. Back
+Choose an option: 
+===== INCOME SOURCE MANAGEMENT =====
+1. Add Income Source
+2. View Income Sources
+3. Edit Income Source
+4. Delete Income Source
+0. Back
+Choose an option: Income source name: Income source added successfully. ID: 1
+=== DASHBOARD ===
+Total balance: 3,000,000 VND
+               Current balance | Wallet name
+                 1,000,000 VND | Cash
+                 2,000,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== INCOME MANAGEMENT =====
+1. Add Income
+2. View Income
+3. Edit Income
+4. Delete Income
+5. Manage Income Sources
+0. Back
+Choose an option: 
+===== INCOME SOURCE MANAGEMENT =====
+1. Add Income Source
+2. View Income Sources
+3. Edit Income Source
+4. Delete Income Source
+0. Back
+Choose an option: Income source name: Income source added successfully. ID: 2
+=== DASHBOARD ===
+Total balance: 3,000,000 VND
+               Current balance | Wallet name
+                 1,000,000 VND | Cash
+                 2,000,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== EXPENSE MANAGEMENT =====
+1. Add Expense
+2. View Expenses
+3. Edit Expense
+4. Delete Expense
+5. Manage Expense Categories
+0. Back
+Choose an option: 
+===== EXPENSE CATEGORY MANAGEMENT =====
+1. Add Expense Category
+2. View Expense Categories
+3. Edit Expense Category
+4. Delete Expense Category
+0. Back
+Choose an option: Expense category name: Expense category added successfully. ID: 1
+=== DASHBOARD ===
+Total balance: 3,000,000 VND
+               Current balance | Wallet name
+                 1,000,000 VND | Cash
+                 2,000,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== EXPENSE MANAGEMENT =====
+1. Add Expense
+2. View Expenses
+3. Edit Expense
+4. Delete Expense
+5. Manage Expense Categories
+0. Back
+Choose an option: 
+===== EXPENSE CATEGORY MANAGEMENT =====
+1. Add Expense Category
+2. View Expense Categories
+3. Edit Expense Category
+4. Delete Expense Category
+0. Back
+Choose an option: Expense category name: Expense category added successfully. ID: 2
+=== DASHBOARD ===
+Total balance: 3,000,000 VND
+               Current balance | Wallet name
+                 1,000,000 VND | Cash
+                 2,000,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== INCOME MANAGEMENT =====
+1. Add Income
+2. View Income
+3. Edit Income
+4. Delete Income
+5. Manage Income Sources
+0. Back
+Choose an option: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1000000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2000000 | Initial balance: 2000000
+Total balance: 3000000
+Wallet ID: 
+===== INCOME SOURCE LIST =====
+ID: 1 | Name: Salary
+ID: 2 | Name: Bonus
+Income source ID: Amount (VND): Date (DD/MM/YYYY): Description: Income added successfully.
+Current wallet balance: 1500000 VND
+=== DASHBOARD ===
+Total balance: 3,500,000 VND
+               Current balance | Wallet name
+                 1,500,000 VND | Cash
+                 2,000,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== INCOME MANAGEMENT =====
+1. Add Income
+2. View Income
+3. Edit Income
+4. Delete Income
+5. Manage Income Sources
+0. Back
+Choose an option: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1500000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2000000 | Initial balance: 2000000
+Total balance: 3500000
+Wallet ID: 
+===== INCOME SOURCE LIST =====
+ID: 1 | Name: Salary
+ID: 2 | Name: Bonus
+Income source ID: Amount (VND): Date (DD/MM/YYYY): Description: Income added successfully.
+Current wallet balance: 2100000 VND
+=== DASHBOARD ===
+Total balance: 3,600,000 VND
+               Current balance | Wallet name
+                 1,500,000 VND | Cash
+                 2,100,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== INCOME MANAGEMENT =====
+1. Add Income
+2. View Income
+3. Edit Income
+4. Delete Income
+5. Manage Income Sources
+0. Back
+Choose an option: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1500000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2100000 | Initial balance: 2000000
+Total balance: 3600000
+Wallet ID: 
+===== INCOME SOURCE LIST =====
+ID: 1 | Name: Salary
+ID: 2 | Name: Bonus
+Income source ID: Amount (VND): Date (DD/MM/YYYY): Description: Income added successfully.
+Current wallet balance: 2300000 VND
+=== DASHBOARD ===
+Total balance: 3,800,000 VND
+               Current balance | Wallet name
+                 1,500,000 VND | Cash
+                 2,300,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== EXPENSE MANAGEMENT =====
+1. Add Expense
+2. View Expenses
+3. Edit Expense
+4. Delete Expense
+5. Manage Expense Categories
+0. Back
+Choose an option: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1500000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2300000 | Initial balance: 2000000
+Total balance: 3800000
+Wallet ID: 
+===== EXPENSE CATEGORY LIST =====
+ID: 1 | Name: Food
+ID: 2 | Name: Rent
+Expense category ID: Amount (VND): Date (DD/MM/YYYY): Description: Expense added successfully.
+Current wallet balance: 1300000 VND
+=== DASHBOARD ===
+Total balance: 3,600,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,300,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== EXPENSE MANAGEMENT =====
+1. Add Expense
+2. View Expenses
+3. Edit Expense
+4. Delete Expense
+5. Manage Expense Categories
+0. Back
+Choose an option: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1300000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2300000 | Initial balance: 2000000
+Total balance: 3600000
+Wallet ID: 
+===== EXPENSE CATEGORY LIST =====
+ID: 1 | Name: Food
+ID: 2 | Name: Rent
+Expense category ID: Amount (VND): Date (DD/MM/YYYY): Description: Expense added successfully.
+Current wallet balance: 2250000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== INCOME MANAGEMENT =====
+1. Add Income
+2. View Income
+3. Edit Income
+4. Delete Income
+5. Manage Income Sources
+0. Back
+Choose an option: 
+===== INCOME SOURCE MANAGEMENT =====
+1. Add Income Source
+2. View Income Sources
+3. Edit Income Source
+4. Delete Income Source
+0. Back
+Choose an option: 
+===== INCOME SOURCE LIST =====
+ID: 1 | Name: Salary
+ID: 2 | Name: Bonus
+Income source ID: New name: Income source updated successfully.
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+===== EXPENSE MANAGEMENT =====
+1. Add Expense
+2. View Expenses
+3. Edit Expense
+4. Delete Expense
+5. Manage Expense Categories
+0. Back
+Choose an option: 
+===== EXPENSE CATEGORY MANAGEMENT =====
+1. Add Expense Category
+2. View Expense Categories
+3. Edit Expense Category
+4. Delete Expense Category
+0. Back
+Choose an option: 
+===== EXPENSE CATEGORY LIST =====
+ID: 1 | Name: Food
+ID: 2 | Name: Rent
+Expense category ID: Expense category deleted successfully.
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Start date (DD/MM/YYYY): End date (DD/MM/YYYY): 
+=== DATE-RANGE SUMMARY ===
+Total Income: 700,000 VND
+Total Expense: 200,000 VND
+Net Balance: 500,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1300000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2250000 | Initial balance: 2000000
+Total balance: 3550000
+Wallet ID (0 to go back): Start date (DD/MM/YYYY): End date (DD/MM/YYYY): 
+=== WALLET SUMMARY ===
+Wallet: Cash (ID: 1)
+Total Income: 500,000 VND
+Total Expense: 200,000 VND
+Net Balance: 300,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== ANNUAL OVERVIEW ===
+Year: 2025
+Total Income: 100,000 VND
+Total Expense: 50,000 VND
+Net Balance: 50,000 VND
+Year: 2026
+Total Income: 700,000 VND
+Total Expense: 200,000 VND
+Net Balance: 500,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== INCOME BY SOURCE ===
+Total Income: 800,000 VND
+Salary (ID 1): 500,000 VND
+Project Bonus (ID 2): 300,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== EXPENSES BY CATEGORY ===
+Total Expense: 250,000 VND
+Food (ID 1): 200,000 VND
+Rent (ID 2): 50,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: Goodbye!
+Application data saved successfully.
