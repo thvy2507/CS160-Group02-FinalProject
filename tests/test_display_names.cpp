@@ -86,9 +86,9 @@ void testNamesAreShown() {
     const std::string output = viewAllTransactions(context);
 
     assert(contains(output,
-        "ID: 1 | Income | 05/01/2026 | Wallet: Cash | Source: Salary | 50000 VND | January pay"));
+        "ID: 1 | Income | 05/01/2026 | Wallet: Cash | Source: Salary | 50,000 VND | January pay"));
     assert(contains(output,
-        "ID: 2 | Expense | 06/01/2026 | Wallet: Cash | Category: Food | 20000 VND | Lunch"));
+        "ID: 2 | Expense | 06/01/2026 | Wallet: Cash | Category: Food | 20,000 VND | Lunch"));
     assert(!contains(output, "Wallet: 1"));
 
     std::cout << "PASS: Transactions show wallet, source and category names\n";
@@ -157,7 +157,7 @@ void testRecurringList() {
     const std::string output = viewAllRecurring(context);
 
     assert(contains(output,
-        "ID: 1 | Expense | Wallet: Cash | Category: Food | 3000 VND | Rice | Day 1 of each month"));
+        "ID: 1 | Expense | Wallet: Cash | Category: Food | 3,000 VND | Rice | Day 1 of each month"));
     assert(contains(output, "Start: 01/01/2026 | End: none | Last generated: never | Active"));
 
     std::cout << "PASS: Recurring list shows meaningful names\n";
@@ -171,7 +171,7 @@ void testGeneratedTransactionsShowNames() {
     const std::string output = viewAllTransactions(context);
 
     assert(contains(output,
-        "Expense | 01/02/2026 | Wallet: Cash | Category: Food | 3000 VND | Rice"));
+        "Expense | 01/02/2026 | Wallet: Cash | Category: Food | 3,000 VND | Rice"));
 
     std::cout << "PASS: Generated transactions show names\n";
 }
@@ -192,6 +192,16 @@ void testFormatDate() {
     assert(TransactionFormatter::formatDate(Date(31, 12, 2026)) == "31/12/2026");
 
     std::cout << "PASS: Dates use DD/MM/YYYY\n";
+}
+
+void testFormatMoney() {
+    assert(TransactionFormatter::formatMoney(0) == "0 VND");
+    assert(TransactionFormatter::formatMoney(999) == "999 VND");
+    assert(TransactionFormatter::formatMoney(50000) == "50,000 VND");
+    assert(TransactionFormatter::formatMoney(1234567) == "1,234,567 VND");
+    assert(TransactionFormatter::formatMoney(-2500) == "-2,500 VND");
+
+    std::cout << "PASS: Money uses thousands separators\n";
 }
 
 void testFailedGenerationMessage() {
@@ -225,6 +235,7 @@ int main() {
     testGeneratedTransactionsShowNames();
     testUnknownReferences();
     testFormatDate();
+    testFormatMoney();
     testFailedGenerationMessage();
 
     std::cout << "\nAll display name tests passed!\n";
