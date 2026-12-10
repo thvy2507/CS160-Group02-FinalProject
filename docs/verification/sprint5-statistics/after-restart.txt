@@ -1,0 +1,242 @@
+﻿Application data loaded successfully.
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Start date (DD/MM/YYYY): End date (DD/MM/YYYY): 
+=== DATE-RANGE SUMMARY ===
+Total Income: 700,000 VND
+Total Expense: 200,000 VND
+Net Balance: 500,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: 
+===== WALLET LIST =====
+ID: 1 | Name: Cash | Balance: 1300000 | Initial balance: 1000000
+ID: 2 | Name: Bank | Balance: 2250000 | Initial balance: 2000000
+Total balance: 3550000
+Wallet ID (0 to go back): Start date (DD/MM/YYYY): End date (DD/MM/YYYY): 
+=== WALLET SUMMARY ===
+Wallet: Cash (ID: 1)
+Total Income: 500,000 VND
+Total Expense: 200,000 VND
+Net Balance: 300,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== ANNUAL OVERVIEW ===
+Year: 2025
+Total Income: 100,000 VND
+Total Expense: 50,000 VND
+Net Balance: 50,000 VND
+Year: 2026
+Total Income: 700,000 VND
+Total Expense: 200,000 VND
+Net Balance: 500,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== INCOME BY SOURCE ===
+Total Income: 800,000 VND
+Salary (ID 1): 500,000 VND
+Project Bonus (ID 2): 300,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== EXPENSES BY CATEGORY ===
+Total Expense: 250,000 VND
+Food (ID 1): 200,000 VND
+Rent (ID 2): 50,000 VND
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Start date (DD/MM/YYYY): End date (DD/MM/YYYY): Unable to calculate summary. Check the date range and transaction data.
+
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: === DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): Enter positive years separated by spaces, or 0 to go back.
+Years (space-separated, 0 to go back): 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: === DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: 
+=== STATISTICS ===
+1. Summary by date range
+2. Summary by date and wallet
+3. Annual overview
+4. Income by source
+5. Expenses by category
+0. Back
+Choice: Years (space-separated, 0 to go back): 
+=== INCOME BY SOURCE ===
+Total Income: 0 VND
+No matching transactions.
+=== DASHBOARD ===
+Total balance: 3,550,000 VND
+               Current balance | Wallet name
+                 1,300,000 VND | Cash
+                 2,250,000 VND | Bank
+
+===== PERSONAL FINANCE MANAGER =====
+1. Income Management
+2. Expense Management
+3. Reports and Statistics
+4. Wallet Management
+5. Recurring Transactions
+0. Exit
+Choose an option: Goodbye!
+Application data saved successfully.
