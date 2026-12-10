@@ -7,6 +7,7 @@
 #include "ui/StatisticsMenu.h"
 
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -158,28 +159,28 @@ void StatisticsMenu::runReports(const TransactionManager& transactions, const Wa
     while (true) {
         show();
         const int choice = readChoice();
-        bool keepRunning = true;
+        ReportNavigation navigation = ReportNavigation::STAY;
 
         switch (choice) {
             case DATE_SUMMARY:
-                keepRunning = showDateSummary(transactions);
+                navigation = showDateSummary(transactions);
                 break;
             case WALLET_SUMMARY:
-                keepRunning = showWalletSummary(transactions, wallets);
+                navigation = showWalletSummary(transactions, wallets);
                 break;
             case ANNUAL_OVERVIEW:
-                keepRunning = showAnnualOverview(transactions);
+                navigation = showAnnualOverview(transactions);
                 break;
             case INCOME_BREAKDOWN:
             case EXPENSE_BREAKDOWN:
-                keepRunning = showBreakdown(transactions, choice == INCOME_BREAKDOWN,
-                                            sources, categories);
+                navigation = showBreakdown(transactions, choice == INCOME_BREAKDOWN,
+                                          sources, categories);
                 break;
             case BACK:
                 return;
         }
 
-        if (!keepRunning) {
+        if (navigation == ReportNavigation::LEAVE) {
             return;
         }
     }
@@ -221,12 +222,12 @@ bool StatisticsMenu::readDateRange(Date& start, Date& end) const {
 }
 
 // Report Operations
-bool StatisticsMenu::showDateSummary(
+StatisticsMenu::ReportNavigation StatisticsMenu::showDateSummary(
     const TransactionManager& transactions) const {
     Date start;
     Date end;
     if (!readDateRange(start, end)) {
-        return false;
+        return ReportNavigation::LEAVE;
     }
 
     StatisticsManager statistics;
@@ -234,19 +235,19 @@ bool StatisticsMenu::showDateSummary(
     if (!statistics.calculateSummary(transactions, start, end, result)) {
         std::cout << "Unable to calculate summary. Check the date range "
                   << "and transaction data.\n";
-        return true;
+        return ReportNavigation::STAY;
     }
 
     std::cout << "\n=== DATE-RANGE SUMMARY ===\n";
     printTotals(result);
-    return true;
+    return ReportNavigation::LEAVE;
 }
 
-bool StatisticsMenu::showWalletSummary(
+StatisticsMenu::ReportNavigation StatisticsMenu::showWalletSummary(
     const TransactionManager& transactions, const WalletManager& wallets) const {
     if (wallets.getActiveWalletCount() == 0) {
         std::cout << "No active wallets found.\n";
-        return true;
+        return ReportNavigation::STAY;
     }
 
     wallets.viewAllWallets();
@@ -256,14 +257,14 @@ bool StatisticsMenu::showWalletSummary(
     while (true) {
         std::cout << "Wallet ID (0 to go back): ";
         if (!std::getline(std::cin, line)) {
-            return false;
+            return ReportNavigation::LEAVE;
         }
 
         std::istringstream input(line);
         char extra;
         if ((input >> walletId) && !(input >> extra)) {
             if (walletId == BACK) {
-                return true;
+                return ReportNavigation::STAY;
             }
             if (wallets.exists(walletId)) {
                 break;
@@ -275,7 +276,7 @@ bool StatisticsMenu::showWalletSummary(
     Date start;
     Date end;
     if (!readDateRange(start, end)) {
-        return false;
+        return ReportNavigation::LEAVE;
     }
 
     StatisticsManager statistics;
@@ -284,30 +285,31 @@ bool StatisticsMenu::showWalletSummary(
             transactions, start, end, walletId, wallets.getAllWallets(), result)) {
         std::cout << "Unable to calculate wallet summary. Check the date range "
                   << "and transaction data.\n";
-        return true;
+        return ReportNavigation::STAY;
     }
 
     std::cout << "\n=== WALLET SUMMARY ===\n"
               << "Wallet: " << wallets.getWalletName(walletId)
               << " (ID: " << walletId << ")\n";
     printTotals(result);
-    return true;
+    return ReportNavigation::LEAVE;
 }
 
-bool StatisticsMenu::showAnnualOverview(const TransactionManager& transactions) const {
+StatisticsMenu::ReportNavigation StatisticsMenu::showAnnualOverview(
+    const TransactionManager& transactions) const {
     DynamicArray<int> years;
     if (!readYears(years)) {
-        return false;
+        return ReportNavigation::LEAVE;
     }
     if (years.empty()) {
-        return true;
+        return ReportNavigation::STAY;
     }
 
     StatisticsManager statistics;
     DynamicArray<AnnualResult> rows;
     if (!statistics.calculateAnnualOverview(transactions, years, rows)) {
         std::cout << "Unable to calculate annual overview. Check the transaction data.\n";
-        return true;
+        return ReportNavigation::STAY;
     }
 
     std::cout << "\n=== ANNUAL OVERVIEW ===\n";
@@ -315,19 +317,18 @@ bool StatisticsMenu::showAnnualOverview(const TransactionManager& transactions) 
         std::cout << "Year: " << rows[i].year << '\n';
         printTotals(rows[i].summary);
     }
-    return true;
+    return ReportNavigation::LEAVE;
 }
 
-bool StatisticsMenu::showBreakdown(const TransactionManager& transactions,
-                                   bool isIncome,
-                                   const IncomeSourceManager* sources,
-                                   const ExpenseCategoryManager* categories) const {
+StatisticsMenu::ReportNavigation StatisticsMenu::showBreakdown(
+    const TransactionManager& transactions, bool isIncome,
+    const IncomeSourceManager* sources, const ExpenseCategoryManager* categories) const {
     DynamicArray<int> years;
     if (!readYears(years)) {
-        return false;
+        return ReportNavigation::LEAVE;
     }
     if (years.empty()) {
-        return true;
+        return ReportNavigation::STAY;
     }
 
     StatisticsManager statistics;
@@ -336,15 +337,27 @@ bool StatisticsMenu::showBreakdown(const TransactionManager& transactions,
                                   : statistics.calculateExpensesByCategory(transactions, years, rows);
     if (!success) {
         std::cout << "Unable to calculate breakdown. Check the transaction data.\n";
-        return true;
+        return ReportNavigation::STAY;
+    }
+
+    long long total = 0;
+    for (int i = 0; i < rows.getSize(); ++i) {
+        const long long amount = rows[i].amount;
+        if (amount > std::numeric_limits<long long>::max() - total) {
+            std::cout << "Unable to calculate breakdown. Total amount is out of range.\n";
+            return ReportNavigation::STAY;
+        }
+        total += amount;
     }
 
     if (isIncome) {
-        std::cout << "\n=== INCOME BY SOURCE ===\n";
+        std::cout << "\n=== INCOME BY SOURCE ===\n"
+                  << "Total Income: " << formatAmount(total) << '\n';
         printBreakdown(rows, sources, &IncomeSourceManager::getStoredIncomeSourceById);
     } else {
-        std::cout << "\n=== EXPENSES BY CATEGORY ===\n";
+        std::cout << "\n=== EXPENSES BY CATEGORY ===\n"
+                  << "Total Expense: " << formatAmount(total) << '\n';
         printBreakdown(rows, categories, &ExpenseCategoryManager::getStoredExpenseCategoryById);
     }
-    return true;
+    return ReportNavigation::LEAVE;
 }
