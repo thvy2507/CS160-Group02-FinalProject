@@ -23,7 +23,7 @@ namespace TransactionFormatter {
     // Basic Values
     // Returns the date as DD/MM/YYYY (the same format used for input)
     std::string formatDate(const Date& date);
-    // Returns the amount followed by " VND"
+    // Returns the amount with thousands separators and " VND" (e.g. "50,000 VND")
     std::string formatMoney(long long amount);
     // Returns "Income" or "Expense"
     std::string getTypeName(TransactionType type);
