@@ -1,0 +1,9 @@
+﻿Commit: 4a2fe8e [TV4] feat: complete breakdown totals and report navigation
+PASS: Date range and Dashboard return before and after restart
+PASS: Wallet and Dashboard return before and after restart
+PASS: Annual overview and Dashboard return before and after restart
+PASS: Income by source and Dashboard return before and after restart
+PASS: Expenses by category and Dashboard return before and after restart
+PASS: Dashboard balances and historical references
+PASS: Binary save and restore
+PASS: Invalid filters and empty report

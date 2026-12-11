@@ -70,11 +70,10 @@ bool testCompleteWorkflow() {
         "2\n2\n"
         "2\n1\n1\n1\n2000000\n"
         "0\n"
-        "3\n"
-        "1\n01/11/2026\n30/11/2026\n"
-        "1\n20/11/2026\n20/11/2026\n"
-        "1\n01/12/2026\n31/12/2026\n"
-        "1\n30/11/2026\n01/11/2026\n"
+        "3\n1\n01/11/2026\n30/11/2026\n"
+        "3\n1\n20/11/2026\n20/11/2026\n"
+        "3\n1\n01/12/2026\n31/12/2026\n"
+        "3\n1\n30/11/2026\n01/11/2026\n"
         "0\n"
         "4\n2\n"
         "0\n";
@@ -114,6 +113,8 @@ bool testCompleteWorkflow() {
         "Empty date range");
 
     passed &= expectContains(output, "Unable to calculate summary.", "Reject reversed date range");
+    passed &= expectNextMenu(output, "Unable to calculate summary.",
+        "=== STATISTICS ===", "Stay in Statistics after a reversed date range");
 
     passed &= expectContains(output, "ID: 1 | Name: Cash | Balance: 1300000", "Final wallet balance");
 
@@ -592,11 +593,11 @@ bool testStatisticsIntegration() {
         "2\n5\n1\nFood\n"
         "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n"
         "2\n1\n1\n1\n20000\n02/11/2026\nFood\n"
-        "3\n"
-        "3\n2026\n"
-        "4\n2026\n"
-        "5\n2026\n"
-        "0\n"
+        "3\n1\n01/11/2026\n30/11/2026\n"
+        "3\n2\n1\n01/11/2026\n30/11/2026\n"
+        "3\n3\n2026\n"
+        "3\n4\n2026\n"
+        "3\n5\n2026\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -611,6 +612,16 @@ bool testStatisticsIntegration() {
 
     passed &= expectContains(output, "Salary (ID 1): 50,000 VND", "Access income breakdown from main menu");
     passed &= expectContains(output, "Food (ID 1): 20,000 VND", "Access expense breakdown from main menu");
+    passed &= expectNextMenu(output, "=== DATE-RANGE SUMMARY ===",
+        "=== DASHBOARD ===", "Return to Dashboard after date-range report");
+    passed &= expectNextMenu(output, "=== WALLET SUMMARY ===",
+        "=== DASHBOARD ===", "Return to Dashboard after wallet report");
+    passed &= expectNextMenu(output, "=== ANNUAL OVERVIEW ===",
+        "=== DASHBOARD ===", "Return to Dashboard after annual overview");
+    passed &= expectNextMenu(output, "=== INCOME BY SOURCE ===",
+        "=== DASHBOARD ===", "Return to Dashboard after income breakdown");
+    passed &= expectNextMenu(output, "=== EXPENSES BY CATEGORY ===",
+        "=== DASHBOARD ===", "Return to Dashboard after expense breakdown");
     const auto reportPosition = output.find("Food (ID 1): 20,000 VND");
     passed &= expectContains(
         reportPosition == std::string::npos ? std::string() : output.substr(reportPosition),
