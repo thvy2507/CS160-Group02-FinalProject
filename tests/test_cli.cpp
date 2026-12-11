@@ -267,21 +267,21 @@ bool testRecurringWorkflow() {
         "Generate next monthly occurrence");
 
     passed &= expectContains(output,
-        "ID: 1 | Income | Day 15 of each month | Wallet: 1 | "
-        "70000 VND | Updated Salary | Start: 1/11/2026 | "
-        "End: none | Last generated: 15/12/2026 | Active",
+        "ID: 1 | Income | Wallet: Cash | Source: Salary | "
+        "70,000 VND | Updated Salary | Day 15 of each month | "
+        "Start: 01/11/2026 | End: none | Last generated: 15/12/2026 | Active",
         "View updated recurring schedule");
 
     passed &= expectContains(output,
-        "ID: 1 | Income | 5/11/2026 | Wallet: 1 | 50000 VND | Salary",
+        "ID: 1 | Income | 05/11/2026 | Wallet: Cash | Source: Salary | 50,000 VND | Salary",
         "Preserve original generated income");
 
     passed &= expectContains(output,
-        "ID: 2 | Expense | 10/11/2026 | Wallet: 1 | 30000 VND | Rent",
+        "ID: 2 | Expense | 10/11/2026 | Wallet: Cash | Category: Rent | 30,000 VND | Rent",
         "Preserve expense after deleting schedule");
 
     passed &= expectContains(output,
-        "ID: 3 | Income | 15/12/2026 | Wallet: 1 | 70000 VND | Updated Salary",
+        "ID: 3 | Income | 15/12/2026 | Wallet: Cash | Source: Salary | 70,000 VND | Updated Salary",
         "Apply edited schedule to future occurrence");
 
     passed &= expectContains(output,
@@ -428,7 +428,7 @@ bool testTransactionEditDeleteWorkflow() {
     passed &= expectContains(output, "Transaction updated successfully.", "Update transaction");
 
     passed &= expectContains(output,
-                             "ID: 1 | Income | 2/11/2026 | Wallet: 1 | 80000 VND | Updated Salary",
+                             "ID: 1 | Income | 02/11/2026 | Wallet: Cash | Source: Salary | 80,000 VND | Updated Salary",
                              "View updated income");
 
     passed &= expectContains(output,
@@ -436,7 +436,7 @@ bool testTransactionEditDeleteWorkflow() {
                              "Balance after editing income");
 
     passed &= expectContains(output,
-                             "ID: 2 | Expense | 4/11/2026 | Wallet: 1 | 40000 VND | Updated Food",
+                             "ID: 2 | Expense | 04/11/2026 | Wallet: Cash | Category: Food | 40,000 VND | Updated Food",
                              "View updated expense");
 
     passed &= expectContains(output,
@@ -501,11 +501,11 @@ bool testTransactionEditDeleteInvalidInput() {
     passed &= expectContains(output, "Invalid option.", "Reject invalid deletion confirmation");
 
     passed &= expectContains(output,
-                             "ID: 1 | Income | 1/11/2026 | Wallet: 1 | 50000 VND | Salary",
+                             "ID: 1 | Income | 01/11/2026 | Wallet: Cash | Source: Salary | 50,000 VND | Salary",
                              "Preserve original income");
 
     passed &= expectContains(output,
-                             "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 30000 VND | Food",
+                             "ID: 2 | Expense | 02/11/2026 | Wallet: Cash | Category: Food | 30,000 VND | Food",
                              "Preserve original expense");
 
     passed &= expectContains(output,
@@ -538,11 +538,11 @@ bool testTransactionEditDeleteInsufficientBalance() {
     passed &= expectContains(output, "Unable to delete transaction.", "Reject income deletion with insufficient balance");
 
     passed &= expectContains(output,
-                             "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 120000 VND | Food",
+                             "ID: 2 | Expense | 02/11/2026 | Wallet: Cash | Category: Food | 120,000 VND | Food",
                              "Preserve expense after failed update");
 
     passed &= expectContains(output,
-                             "ID: 1 | Income | 1/11/2026 | Wallet: 1 | 50000 VND | Salary",
+                             "ID: 1 | Income | 01/11/2026 | Wallet: Cash | Source: Salary | 50,000 VND | Salary",
                              "Preserve income after failed deletion");
 
     passed &= expectContains(output,

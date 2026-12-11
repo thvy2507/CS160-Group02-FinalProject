@@ -11,12 +11,14 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <new>
 #include <stdexcept>
 
 #include "core/BinaryIO.h"
 #include "core/Date.h"
 #include "managers/ExpenseCategoryManager.h"
 #include "managers/IncomeSourceManager.h"
+#include "managers/TransactionFormatter.h"
 #include "managers/WalletManager.h"
 
 namespace {
@@ -64,16 +66,33 @@ bool expenseCategoryIdKnown(const ExpenseCategoryManager* categoryManager, int i
 }
 
 // Output Helpers
-void printTransaction(const Transaction& transaction) {
-    const Date date = transaction.getDate();
-    const char* typeName =
-        (transaction.getType() == TransactionType::INCOME) ? "Income" : "Expense";
+// Prints one transaction on one line.
+// The user sees names (wallet, source or category); the IDs stay inside the
+// objects and in the binary files.
+void printTransaction(const Transaction& transaction,
+                      const WalletManager* walletManager,
+                      const IncomeSourceManager* incomeSourceManager,
+                      const ExpenseCategoryManager* expenseCategoryManager) {
+    // Income and Expense store their reference in different classes
+    int sourceOrCategoryId = Transaction::INVALID_ID;
+
+    if (transaction.getType() == TransactionType::INCOME) {
+        sourceOrCategoryId = static_cast<const Income&>(transaction).getIncomeSourceId();
+    } else {
+        sourceOrCategoryId = static_cast<const Expense&>(transaction).getExpenseCategoryId();
+    }
 
     std::cout << "ID: " << transaction.getId()
-              << " | " << typeName
-              << " | " << date.getDay() << "/" << date.getMonth() << "/" << date.getYear()
-              << " | Wallet: " << transaction.getWalletId()
-              << " | " << transaction.getAmount() << " VND"
+              << " | " << TransactionFormatter::getTypeName(transaction.getType())
+              << " | " << TransactionFormatter::formatDate(transaction.getDate())
+              << " | Wallet: "
+              << TransactionFormatter::getWalletLabel(walletManager, transaction.getWalletId())
+              << " | "
+              << TransactionFormatter::getReferenceText(transaction.getType(),
+                                                        sourceOrCategoryId,
+                                                        incomeSourceManager,
+                                                        expenseCategoryManager)
+              << " | " << TransactionFormatter::formatMoney(transaction.getAmount())
               << " | " << transaction.getDescription()
               << "\n";
 }
@@ -112,6 +131,19 @@ bool containsId(const DynamicArray<Transaction*>& transactions, int id) {
         }
     }
     return false;
+}
+
+// Stores the pointer in the array and takes ownership of it.
+// If memory runs out, the transaction is deleted, the array stays unchanged
+// and false is returned, so nothing is leaked.
+bool storeTransaction(DynamicArray<Transaction*>& transactions, Transaction* transaction) {
+    try {
+        transactions.add(transaction);
+    } catch (const std::bad_alloc&) {
+        delete transaction;
+        return false;
+    }
+    return true;
 }
 
 // Builds a Date without letting the exception escape (false = invalid date)
@@ -201,6 +233,47 @@ Transaction* readTransaction(std::istream& recordFile, std::istream& poolFile,
     return nullptr;
 }
 
+// Reads every record into 'loaded' and finds the biggest ID.
+// Returns false if a record is bad, an ID is repeated or memory runs out.
+// When it returns false, everything that was read has already been freed.
+bool readAllTransactions(std::istream& recordFile, std::istream& poolFile,
+                         uint64_t poolSize, uint32_t recordCount,
+                         const WalletManager* walletManager,
+                         const IncomeSourceManager* incomeSourceManager,
+                         const ExpenseCategoryManager* expenseCategoryManager,
+                         DynamicArray<Transaction*>& loaded, int& maxId) {
+    try {
+        for (uint32_t i = 0; i < recordCount; ++i) {
+            Transaction* transaction = readTransaction(recordFile, poolFile, poolSize,
+                                                       walletManager, incomeSourceManager,
+                                                       expenseCategoryManager);
+
+            // A bad record or a repeated ID
+            if (transaction == nullptr || containsId(loaded, transaction->getId())) {
+                delete transaction;
+                deleteAll(loaded);
+                return false;
+            }
+
+            // From here the array owns the transaction
+            if (!storeTransaction(loaded, transaction)) {
+                deleteAll(loaded);
+                return false;
+            }
+
+            if (transaction->getId() > maxId) {
+                maxId = transaction->getId();
+            }
+        }
+    } catch (const std::bad_alloc&) {
+        // readTransaction ran out of memory while building a record
+        deleteAll(loaded);
+        return false;
+    }
+
+    return true;
+}
+
 }  // namespace
 
 // Constructors & Destructor
@@ -230,10 +303,21 @@ bool TransactionManager::addIncome(const Income& income) {
         return false;
     }
 
-    Income* record = new Income(m_nextId, income.getDate(), income.getAmount(),
-                                income.getDescription(), income.getWalletId(),
-                                income.getIncomeSourceId());
-    m_transactions.add(record);
+    // Creating the record can fail when memory runs out. Nothing has been
+    // changed yet, so the operation just reports failure.
+    Income* record = nullptr;
+    try {
+        record = new Income(m_nextId, income.getDate(), income.getAmount(),
+                            income.getDescription(), income.getWalletId(),
+                            income.getIncomeSourceId());
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
+
+    // From here the array owns the record (it is deleted if storing fails)
+    if (!storeTransaction(m_transactions, record)) {
+        return false;
+    }
 
     if (!m_walletManager->deposit(income.getWalletId(), income.getAmount())) {
         m_transactions.remove(m_transactions.size() - 1);
@@ -257,10 +341,21 @@ bool TransactionManager::addExpense(const Expense& expense) {
         return false;
     }
 
-    Expense* record = new Expense(m_nextId, expense.getDate(), expense.getAmount(),
-                                  expense.getDescription(), expense.getWalletId(),
-                                  expense.getExpenseCategoryId());
-    m_transactions.add(record);
+    // Creating the record can fail when memory runs out. Nothing has been
+    // changed yet, so the operation just reports failure.
+    Expense* record = nullptr;
+    try {
+        record = new Expense(m_nextId, expense.getDate(), expense.getAmount(),
+                             expense.getDescription(), expense.getWalletId(),
+                             expense.getExpenseCategoryId());
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
+
+    // From here the array owns the record (it is deleted if storing fails)
+    if (!storeTransaction(m_transactions, record)) {
+        return false;
+    }
 
     // withdraw() rejects insufficient funds, so the balance is unchanged on failure
     if (!m_walletManager->withdraw(expense.getWalletId(), expense.getAmount())) {
@@ -280,7 +375,8 @@ void TransactionManager::viewAllTransactions() const {
     }
 
     for (int i = 0; i < m_transactions.size(); ++i) {
-        printTransaction(*m_transactions[i]);
+        printTransaction(*m_transactions[i], m_walletManager,
+                         m_incomeSourceManager, m_expenseCategoryManager);
     }
 }
 
@@ -290,7 +386,8 @@ bool TransactionManager::viewTransaction(int id) const {
         return false;
     }
 
-    printTransaction(*transaction);
+    printTransaction(*transaction, m_walletManager,
+                     m_incomeSourceManager, m_expenseCategoryManager);
     return true;
 }
 
@@ -471,22 +568,11 @@ bool TransactionManager::loadFromBinary(const std::string& recordFilePath,
     DynamicArray<Transaction*> loaded;
     int maxId = 0;
 
-    for (uint32_t i = 0; i < header.recordCount; ++i) {
-        Transaction* transaction = readTransaction(recordFile, poolFile, poolSize,
-                                                   m_walletManager, m_incomeSourceManager,
-                                                   m_expenseCategoryManager);
-
-        // A bad record or a repeated ID: free the temporary data, keep the old data
-        if (transaction == nullptr || containsId(loaded, transaction->getId())) {
-            delete transaction;
-            deleteAll(loaded);
-            return false;
-        }
-
-        loaded.add(transaction);
-        if (transaction->getId() > maxId) {
-            maxId = transaction->getId();
-        }
+    // On failure this has already freed everything it read
+    if (!readAllTransactions(recordFile, poolFile, poolSize, header.recordCount,
+                             m_walletManager, m_incomeSourceManager,
+                             m_expenseCategoryManager, loaded, maxId)) {
+        return false;
     }
 
     // The saved next ID must be bigger than every stored ID
@@ -495,9 +581,18 @@ bool TransactionManager::loadFromBinary(const std::string& recordFilePath,
         return false;
     }
 
-    // Everything is valid, so replace the old data
-    deleteAll(m_transactions);
-    m_transactions = loaded;
+    // Replace the old data. Copying an array can run out of memory, so the old
+    // transactions are deleted only after the new array has been stored.
+    try {
+        DynamicArray<Transaction*> previous = m_transactions;  // copies the pointers only
+        m_transactions = loaded;
+        deleteAll(previous);
+    } catch (const std::bad_alloc&) {
+        // m_transactions is unchanged, so only the new data must be freed
+        deleteAll(loaded);
+        return false;
+    }
+
     m_nextId = header.nextId;
     return true;
 }

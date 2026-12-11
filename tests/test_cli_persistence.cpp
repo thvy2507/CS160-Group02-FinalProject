@@ -88,8 +88,8 @@ void testMultipleSessions(const fs::path& root) {
 
     assert(success);
     assert(thirdOutput.find("Balance: 170000") != std::string::npos);
-    assert(thirdOutput.find("ID: 1 | Income | 1/11/2026") != std::string::npos);
-    assert(thirdOutput.find("ID: 2 | Income | 2/11/2026") != std::string::npos);
+    assert(thirdOutput.find("ID: 1 | Income | 01/11/2026") != std::string::npos);
+    assert(thirdOutput.find("ID: 2 | Income | 02/11/2026") != std::string::npos);
 }
 
 void testStartupLoadFailure(const fs::path& root) {
