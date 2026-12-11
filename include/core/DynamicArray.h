@@ -3,7 +3,8 @@
  * @author TV1
  * @brief Custom dynamic array template
  */
-#pragma once
+#ifndef CORE_DYNAMIC_ARRAY_H
+#define CORE_DYNAMIC_ARRAY_H
 
 template <typename T>
 class DynamicArray {
@@ -31,7 +32,8 @@ public:
         delete[] m_data;
     }
 
-    DynamicArray(const DynamicArray& other) : m_data(nullptr), m_size(other.m_size), m_capacity(other.m_capacity) {
+    DynamicArray(const DynamicArray& other)
+        : m_data(nullptr), m_size(other.m_size), m_capacity(other.m_capacity) {
         m_data = new T[m_capacity];
         for (int i = 0; i < m_size; ++i) {
             m_data[i] = other.m_data[i];
@@ -74,3 +76,5 @@ public:
         return m_data[index];
     }
 };
+
+#endif
