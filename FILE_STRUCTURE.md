@@ -25,16 +25,20 @@ CS160-Group02-FinalProject/
 │
 ├── data/
 │   ├── .gitkeep
-│   ├── wallets.bin
-│   ├── walletNames.bin
-│   ├── sources.bin
-│   ├── sourceNames.bin
-│   ├── categories.bin
-│   ├── categoryNames.bin
-│   ├── transactions.bin
-│   ├── transactionDescriptions.bin
-│   ├── recurring.bin
-│   └── recurringDescriptions.bin
+│   ├── current/
+│   │   ├── wallets.bin
+│   │   ├── walletNames.bin
+│   │   ├── sources.bin
+│   │   ├── sourceNames.bin
+│   │   ├── categories.bin
+│   │   ├── categoryNames.bin
+│   │   ├── transactions.bin
+│   │   ├── transactionDescriptions.bin
+│   │   ├── recurring.bin
+│   │   └── recurringDescriptions.bin
+│   ├── staging/
+│   └── backup/
+│
 │
 ├── tests/                                     ← Each member tests their own module
 │   ├── test_core.cpp                          ← TV1
@@ -45,6 +49,7 @@ CS160-Group02-FinalProject/
 ├── include/                                   ← All .h header files
 │   │
 │   ├── core/                                  ← TV1: Core & Integration
+│   │   ├── ApplicationData.h
 │   │   ├── DynamicArray.h                     ← Custom Dynamic Array (template)
 │   │   ├── Date.h                             ← Date handling and validation
 │   │   ├── FinanceManager.h                   ← Main application controller
@@ -80,6 +85,7 @@ CS160-Group02-FinalProject/
     ├── main.cpp                               ← TV1: Application entry point
     │
     ├── core/                                  ← TV1
+    │   ├── ApplicationData.cpp
     │   ├── Date.cpp
     │   ├── FinanceManager.cpp
     │   └── PersistenceManager.cpp
@@ -193,7 +199,7 @@ Always use relative paths from the agreed working directory.
 
 ```cpp
 // CORRECT
-std::string filePath = "data/wallets.bin";
+std::string filePath = "data/current/wallets.bin";
 
 // INCORRECT — hardcoded absolute path, will not run on others' machines
 std::string filePath = "/Users/name/project/data/wallets.bin";

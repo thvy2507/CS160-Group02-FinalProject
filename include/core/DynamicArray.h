@@ -1,80 +1,151 @@
+
 /**
  * @file DynamicArray.h
  * @author TV1
- * @brief Custom dynamic array template
+ * @brief Provides a dynamically resizing array without STL containers.
  */
-#ifndef CORE_DYNAMIC_ARRAY_H
-#define CORE_DYNAMIC_ARRAY_H
+
+#pragma once
+
+#include <stdexcept>
 
 template <typename T>
 class DynamicArray {
-private:
-    T* m_data;
-    int m_size;
-    int m_capacity;
-
-    void reallocate(int newCapacity) {
-        T* newData = new T[newCapacity];
-        for (int i = 0; i < m_size; ++i) {
-            newData[i] = m_data[i];
+public:
+    // Constructors, Destructor & Copy Assignment
+    explicit DynamicArray(int initialCapacity = 4)
+        : m_data(nullptr), m_size(0), m_capacity(initialCapacity) {
+        if (initialCapacity <= 0) {
+            throw std::invalid_argument("Capacity must be positive");
         }
-        delete[] m_data;
-        m_data = newData;
-        m_capacity = newCapacity;
+        m_data = new T[m_capacity];
     }
 
-public:
-    DynamicArray() : m_data(nullptr), m_size(0), m_capacity(10) {
-        m_data = new T[m_capacity];
+    DynamicArray(const DynamicArray& other)
+        : m_data(new T[other.m_capacity]),
+          m_size(other.m_size), m_capacity(other.m_capacity) {
+        try {
+            for (int i = 0; i < m_size; ++i) {
+                m_data[i] = other.m_data[i];
+            }
+        } catch (...) {
+            delete[] m_data;
+            throw;
+        }
+    }
+
+    DynamicArray& operator=(const DynamicArray& other) {
+        if (this == &other) {
+            return *this;
+        }
+
+        T* newData = new T[other.m_capacity];
+        try {
+            for (int i = 0; i < other.m_size; ++i) {
+                newData[i] = other.m_data[i];
+            }
+        } catch (...) {
+            delete[] newData;
+            throw;
+        }
+
+        delete[] m_data;
+        m_data = newData;
+        m_size = other.m_size;
+        m_capacity = other.m_capacity;
+
+        return *this;
     }
 
     ~DynamicArray() {
         delete[] m_data;
     }
 
-    DynamicArray(const DynamicArray& other)
-        : m_data(nullptr), m_size(other.m_size), m_capacity(other.m_capacity) {
-        m_data = new T[m_capacity];
-        for (int i = 0; i < m_size; ++i) {
-            m_data[i] = other.m_data[i];
-        }
-    }
+    // Modification Methods
+    void add(const T& value) {
+        T copiedValue = value;
 
-    DynamicArray& operator=(const DynamicArray& other) {
-        if (this != &other) {
-            delete[] m_data;
-            m_size = other.m_size;
-            m_capacity = other.m_capacity;
-            m_data = new T[m_capacity];
-            for (int i = 0; i < m_size; ++i) {
-                m_data[i] = other.m_data[i];
-            }
-        }
-        return *this;
-    }
-
-    void add(const T& element) {
         if (m_size == m_capacity) {
-            reallocate(m_capacity * 2);
+            grow();
         }
-        m_data[m_size++] = element;
+
+        m_data[m_size] = copiedValue;
+        ++m_size;
     }
 
     void clear() {
         m_size = 0;
     }
 
+    void remove(int index) {
+        if (index < 0 || index >= m_size) {
+            throw std::out_of_range("Index out of range");
+        }
+
+        for (int i = index; i < m_size - 1; ++i) {
+            m_data[i] = m_data[i + 1];
+        }
+
+        --m_size;
+    }
+
+    // Accessors
+    bool empty() const {
+        return m_size == 0;
+    }
+
+    T& get(int index) {
+        if (index < 0 || index >= m_size) {
+            throw std::out_of_range("Index out of range");
+        }
+        return m_data[index];
+    }
+
+    const T& get(int index) const {
+        if (index < 0 || index >= m_size) {
+            throw std::out_of_range("Index out of range");
+        }
+        return m_data[index];
+    }
+
     int getSize() const {
         return m_size;
     }
 
+    int size() const {
+        return m_size;
+    }
+
     T& operator[](int index) {
-        return m_data[index];
+        return get(index);
     }
 
     const T& operator[](int index) const {
-        return m_data[index];
+        return get(index);
     }
-};
 
-#endif
+private:
+    // Private Helpers
+    void grow() {
+        int newCapacity = m_capacity * 2;
+        T* newData = new T[newCapacity];
+
+        try {
+            for (int i = 0; i < m_size; ++i) {
+                newData[i] = m_data[i];
+            }
+        } catch (...) {
+            delete[] newData;
+            throw;
+        }
+
+        delete[] m_data;
+        m_data = newData;
+        m_capacity = newCapacity;
+    }
+
+    // Private Members
+    T* m_data;
+    int m_size;
+    int m_capacity;
+};

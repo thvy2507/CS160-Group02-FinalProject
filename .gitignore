@@ -67,8 +67,11 @@ vcpkg_installed/
 Testing/
 .cache/
 
-# Binary data files
-data/*.bin
+# Binary data files and snapshots
+data/**/*.bin
+data/current/
+data/staging/
+data/backup/
 
 # macOS
 .DS_Store

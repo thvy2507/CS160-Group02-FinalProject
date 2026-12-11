@@ -9,6 +9,8 @@ add_executable(PersonalFinanceManager
     src/core/FinanceManager.cpp
     src/core/Date.cpp
     src/core/BinaryIO.cpp
+    src/core/ApplicationData.cpp
+    src/core/PersistenceManager.cpp
 
     # Models
     src/models/Wallet.cpp
@@ -50,5 +52,24 @@ if(MSVC)
 else()
     target_compile_options(PersonalFinanceManager PRIVATE
         -Wall -Wextra -Wpedantic
+    )
+endif()
+
+# Xcode project organization
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+    file(GLOB_RECURSE PROJECT_HEADERS CONFIGURE_DEPENDS
+        "${PROJECT_SOURCE_DIR}/include/*.h"
+    )
+
+    target_sources(PersonalFinanceManager PRIVATE
+        ${PROJECT_HEADERS}
+    )
+
+    get_target_property(PROJECT_SOURCES
+        PersonalFinanceManager SOURCES
+    )
+
+    source_group(TREE "${PROJECT_SOURCE_DIR}"
+        FILES ${PROJECT_SOURCES}
     )
 endif()
