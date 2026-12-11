@@ -1,7 +1,7 @@
 /**
  * @file IncomeSourceManager.h
  * @author TV2 (Khoi)
- * @brief Declares income source management operations.
+ * @brief Declares income source management and V2 binary persistence operations.
  */
 
 #ifndef MANAGERS_INCOME_SOURCE_MANAGER_H
@@ -18,7 +18,7 @@ public:
     IncomeSourceManager();
     ~IncomeSourceManager() = default;
 
-    // CRUD Operations (RAM-only; snapshot persistence managed by PersistenceManager)
+    // CRUD Operations (RAM-only; live snapshot staging, backup, and recovery are managed by PersistenceManager)
     int addIncomeSource(const std::string& name);
     void viewAllIncomeSources() const;
     bool editIncomeSource(int sourceId, const std::string& newName);
@@ -38,11 +38,28 @@ public:
 
     const IncomeSource* getStoredIncomeSourceById(int sourceId) const;
 
-    // Binary File Operations (V2 Snapshot & Random-Access Rename/Delete)
+    // Binary File Operations (V2 Snapshot Persistence)
     bool loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath);
     bool saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const;
+
+    /**
+     * @brief Performs an in-place random-access income source rename on a V2 binary file pair.
+     * @note Intended ONLY for working copies or temporary snapshots. Do NOT invoke
+     *       directly on live files under `data/current/`, because the application uses
+     *       snapshot persistence with staging, backup, and recovery orchestrated by
+     *       PersistenceManager. Any future integration into live CRUD flows must target
+     *       staged working copies and preserve RAM-to-snapshot consistency.
+     */
     bool renameIncomeSourceInBinary(int sourceId, const std::string& newName,
                                     const std::string& recordFilePath, const std::string& namePoolPath);
+
+    /**
+     * @brief Performs an in-place random-access soft delete on a V2 binary record file.
+     * @note Intended ONLY for working copies or temporary snapshots. Do NOT invoke
+     *       directly on live files under `data/current/`, because the application uses
+     *       snapshot persistence with staging, backup, and recovery orchestrated by
+     *       PersistenceManager.
+     */
     bool deleteIncomeSourceInBinary(int sourceId, const std::string& recordFilePath);
 
 private:

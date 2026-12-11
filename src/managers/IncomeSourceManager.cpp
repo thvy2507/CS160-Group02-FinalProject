@@ -299,6 +299,7 @@ bool IncomeSourceManager::saveToBinary(const std::string& recordFilePath, const 
     return static_cast<bool>(recordFile) && static_cast<bool>(namePool);
 }
 
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
 bool IncomeSourceManager::renameIncomeSourceInBinary(int sourceId, const std::string& newName,
                                                      const std::string& recordFilePath,
                                                      const std::string& namePoolPath) {
@@ -370,6 +371,7 @@ bool IncomeSourceManager::renameIncomeSourceInBinary(int sourceId, const std::st
     return m_sources[targetIdx].setName(newName);
 }
 
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
 bool IncomeSourceManager::deleteIncomeSourceInBinary(int sourceId, const std::string& recordFilePath) {
     int targetIdx = findIndexById(sourceId);
     if (targetIdx == -1) {

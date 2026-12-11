@@ -298,6 +298,7 @@ bool ExpenseCategoryManager::saveToBinary(const std::string& recordFilePath, con
     return static_cast<bool>(recordFile) && static_cast<bool>(namePool);
 }
 
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
 bool ExpenseCategoryManager::renameExpenseCategoryInBinary(int categoryId, const std::string& newName,
                                                            const std::string& recordFilePath,
                                                            const std::string& namePoolPath) {
@@ -369,6 +370,7 @@ bool ExpenseCategoryManager::renameExpenseCategoryInBinary(int categoryId, const
     return m_categories[targetIdx].setName(newName);
 }
 
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
 bool ExpenseCategoryManager::deleteExpenseCategoryInBinary(int categoryId, const std::string& recordFilePath) {
     int targetIdx = findIndexById(categoryId);
     if (targetIdx == -1) {
