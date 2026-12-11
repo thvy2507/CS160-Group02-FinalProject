@@ -1,9 +1,9 @@
 /**
  * @file Dashboard.h
  * @author TV4
- * @brief Week 1 statistics and dashboard interface skeleton.
- * @note Proposed interfaces; shared model APIs require team review.
+ * @brief Provides a read-only display of active wallet balances.
  */
+
 #pragma once
 
 class Wallet;
@@ -11,7 +11,7 @@ template <typename T> class DynamicArray;
 
 class Dashboard {
 public:
-    // Returns false until real wallet rendering is implemented.
+    // Display Operations
+    // Returns false if the total is out of range or output fails.
     bool show(const DynamicArray<Wallet>& wallets) const;
-    void showPreview() const;
 };

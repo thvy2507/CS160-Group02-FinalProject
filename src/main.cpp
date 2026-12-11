@@ -9,7 +9,6 @@
 
 int main() {
     FinanceManager app;
-    app.run();
 
-    return 0;
+    return app.runWithPersistence() ? 0 : 1;
 }

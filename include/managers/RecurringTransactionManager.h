@@ -2,13 +2,14 @@
  * @file RecurringTransactionManager.h
  * @author TV3
  * @brief Interface for managing monthly recurring transactions
- * @note Sprint 3 - supports in-memory recurring transaction management
- * and monthly generation through TransactionManager.
- * Binary persistence is deferred to a later sprint.
+ * @note Sprint 3 - supports recurring transaction management, monthly
+ * generation through TransactionManager and binary persistence.
  */
 
 #ifndef RECURRING_TRANSACTION_MANAGER_H
 #define RECURRING_TRANSACTION_MANAGER_H
+
+#include <string>
 
 #include "core/Date.h"
 #include "core/DynamicArray.h"
@@ -42,6 +43,13 @@ public:
     // Returns false if any due transaction cannot be generated.
     bool generateMonthlyTransactions(const Date& asOfDate,
                                 TransactionManager& transactionManager);
+
+    // Binary File Operations
+    bool saveToBinary(const std::string& recordFilePath,
+                      const std::string& descriptionPoolPath) const;
+    // Loads into temporary storage first; on failure the current data is kept
+    bool loadFromBinary(const std::string& recordFilePath,
+                        const std::string& descriptionPoolPath);
 
 private:
     // Private Helpers
