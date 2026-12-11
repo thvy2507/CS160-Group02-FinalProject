@@ -1,11 +1,11 @@
 /**
  * @file WalletManager.cpp
- * @author TV2
- * @brief Implements WalletManager operations, atomic balance changes, and V2 binary persistence
+ * @author TV2 (Khoi)
+ * @brief Implements wallet management, atomic balance operations, and V2 binary persistence.
  */
+
 #include "managers/WalletManager.h"
 
-#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -13,701 +13,619 @@
 #include "core/BinaryIO.h"
 
 namespace {
-    constexpr int32_t WALLET_FORMAT_VERSION = 2;
-    constexpr int32_t HEADER_RESERVED = 0;
-    constexpr uint64_t HEADER_SIZE = 20;
-    constexpr uint64_t WALLET_RECORD_SIZE = 29; // 4B id + 4B offset + 4B len + 8B initBal + 8B bal + 1B deleted
-    constexpr uint64_t NAME_OFFSET_FIELD_POS = 4;
-    constexpr uint64_t DELETED_FLAG_FIELD_POS = 28;
 
     bool isBlankName(const std::string& name) {
         return name.find_first_not_of(" \t\r\n") == std::string::npos;
     }
 
-    bool willAdditionOverflow(Money a, Money b) {
-        if (b > 0 && a > std::numeric_limits<Money>::max() - b) {
-            return true;
+    bool writeWalletRecord(std::ostream& file, const WalletRecord& record) {
+        return BinaryIO::writeInt32(file, record.id)
+            && BinaryIO::writeUInt32(file, record.nameOffset)
+            && BinaryIO::writeUInt32(file, record.nameLength)
+            && BinaryIO::writeInt64(file, record.initialBalance)
+            && BinaryIO::writeInt64(file, record.balance)
+            && BinaryIO::writeUInt8(file, record.isDeleted);
+    }
+
+    bool readWalletRecord(std::istream& file, WalletRecord& record) {
+        return BinaryIO::readInt32(file, record.id)
+            && BinaryIO::readUInt32(file, record.nameOffset)
+            && BinaryIO::readUInt32(file, record.nameLength)
+            && BinaryIO::readInt64(file, record.initialBalance)
+            && BinaryIO::readInt64(file, record.balance)
+            && BinaryIO::readUInt8(file, record.isDeleted);
+    }
+
+    bool isValidWalletRecord(const WalletRecord& record,
+                             const std::string& name,
+                             const DynamicArray<Wallet>& wallets) {
+        if (record.id <= Wallet::INVALID_ID ||
+            record.id == std::numeric_limits<int32_t>::max() ||
+            record.isDeleted > 1 ||
+            record.initialBalance < 0 ||
+            isBlankName(name)) {
+            return false;
         }
-        if (b < 0 && a < std::numeric_limits<Money>::min() - b) {
-            return true;
+
+        for (int i = 0; i < wallets.size(); ++i) {
+            const Wallet& wallet = wallets[i];
+
+            if (wallet.getId() == record.id) {
+                return false;
+            }
+
+            if (record.isDeleted == 0 && !wallet.isDeleted() && wallet.getName() == name) {
+                return false;
+            }
         }
+
+        return true;
+    }
+
+    bool checkedAddMoney(Money value, Money delta, Money& result) {
+        const Money maxMoney = std::numeric_limits<Money>::max();
+        const Money minMoney = std::numeric_limits<Money>::min();
+
+        if ((delta > 0 && value > maxMoney - delta) || (delta < 0 && value < minMoney - delta)) {
+            return false;
+        }
+
+        result = value + delta;
+        return true;
+    }
+
+    bool calculateFinalBalance(Money current, Money firstDelta, Money secondDelta, Money& result) {
+        if ((firstDelta > 0 && secondDelta < 0) || (firstDelta < 0 && secondDelta > 0)) {
+            return checkedAddMoney(current, firstDelta + secondDelta, result) && result >= 0;
+        }
+
+        return checkedAddMoney(current, firstDelta, result)
+            && checkedAddMoney(result, secondDelta, result)
+            && result >= 0;
+    }
+
+    bool isValidTotalBalance(const DynamicArray<Wallet>& wallets,
+                             int firstIndex, Money firstBalance,
+                             int secondIndex, Money secondBalance) {
+        Money total = 0;
+
+        for (int i = 0; i < wallets.getSize(); ++i) {
+            if (wallets[i].isDeleted()) {
+                continue;
+            }
+
+            Money balance = wallets[i].getBalance();
+
+            if (i == firstIndex) {
+                balance = firstBalance;
+            } else if (i == secondIndex) {
+                balance = secondBalance;
+            }
+
+            if (!checkedAddMoney(total, balance, total)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool findWalletRecordOnDisk(std::istream& recordFile,
+                                const BinaryIO::FileHeader& header,
+                                int walletId,
+                                int hintIndex,
+                                uint32_t& outDiskIndex,
+                                WalletRecord& outRecord) {
+        // Fast path: O(1) random-access seek using RAM index hint
+        if (hintIndex >= 0 && static_cast<uint32_t>(hintIndex) < header.recordCount) {
+            uint32_t idx = static_cast<uint32_t>(hintIndex);
+            WalletRecord candidate{};
+            if (BinaryIO::seekRecordForRead(recordFile, header, idx)
+                && readWalletRecord(recordFile, candidate)
+                && candidate.id == walletId) {
+                outDiskIndex = idx;
+                outRecord = candidate;
+                return true;
+            }
+        }
+
+        // Fallback scan using shared seekRecordForRead
+        for (uint32_t i = 0; i < header.recordCount; ++i) {
+            WalletRecord candidate{};
+            if (!BinaryIO::seekRecordForRead(recordFile, header, i)
+                || !readWalletRecord(recordFile, candidate)) {
+                return false;
+            }
+
+            if (candidate.id == walletId) {
+                outDiskIndex = i;
+                outRecord = candidate;
+                return true;
+            }
+        }
+
         return false;
     }
 
-    bool readAndValidateHeader(std::istream& recStream, uint64_t recFileSize,
-                               int32_t& outNextId, int32_t& outRecordCount) {
-        if (recFileSize < HEADER_SIZE) {
-            return false;
-        }
-        recStream.clear();
-        recStream.seekg(0, std::ios::beg);
+} // namespace
 
-        char magic[4];
-        if (!recStream.read(magic, 4) || std::string(magic, 4) != "WALT") {
-            return false;
-        }
-
-        int32_t version = 0;
-        int32_t nextId = 0;
-        int32_t recordCount = 0;
-        int32_t reserved = 0;
-
-        if (!BinaryIO::readInt32(recStream, version) || version != WALLET_FORMAT_VERSION) {
-            return false;
-        }
-        if (!BinaryIO::readInt32(recStream, nextId) || nextId < 1) {
-            return false;
-        }
-        if (!BinaryIO::readInt32(recStream, recordCount) || recordCount < 0) {
-            return false;
-        }
-        if (!BinaryIO::readInt32(recStream, reserved) || reserved != HEADER_RESERVED) {
-            return false;
-        }
-
-        const uint64_t expectedSize = HEADER_SIZE + static_cast<uint64_t>(recordCount) * WALLET_RECORD_SIZE;
-        if (recFileSize != expectedSize) {
-            return false;
-        }
-
-        outNextId = nextId;
-        outRecordCount = recordCount;
-        return true;
-    }
-
-    bool getStreamSize(std::istream& stream, uint64_t& outSize) {
-        stream.clear();
-        stream.seekg(0, std::ios::end);
-        const std::streampos endPos = stream.tellg();
-        if (endPos < 0) {
-            return false;
-        }
-        outSize = static_cast<uint64_t>(endPos);
-        return true;
-    }
-}
-
-WalletManager::WalletManager()
-    : m_wallets(),
-      m_nextId(1) {}
-
-int WalletManager::findStoredIndexById(int walletId) const {
-    for (int i = 0; i < m_wallets.getSize(); ++i) {
-        if (m_wallets[i].getId() == walletId) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-bool WalletManager::wouldExceedTotalBalanceLimit(int firstWalletId, Money firstDelta,
-                                                 int secondWalletId, Money secondDelta) const {
-    Money total = 0;
-    bool appliedFirst = false;
-    bool appliedSecond = false;
-
-    for (int i = 0; i < m_wallets.getSize(); ++i) {
-        if (m_wallets[i].isDeleted()) {
-            continue;
-        }
-
-        Money projectedBal = m_wallets[i].getBalance();
-        const int id = m_wallets[i].getId();
-
-        if (id == firstWalletId) {
-            if (willAdditionOverflow(projectedBal, firstDelta)) {
-                return true;
-            }
-            projectedBal += firstDelta;
-            appliedFirst = true;
-        }
-        if (secondWalletId != Wallet::INVALID_ID && id == secondWalletId) {
-            if (willAdditionOverflow(projectedBal, secondDelta)) {
-                return true;
-            }
-            projectedBal += secondDelta;
-            appliedSecond = true;
-        }
-
-        if (willAdditionOverflow(total, projectedBal)) {
-            return true;
-        }
-        total += projectedBal;
-    }
-
-    // Handle new wallet creation (firstWalletId == Wallet::INVALID_ID)
-    if (firstWalletId == Wallet::INVALID_ID && !appliedFirst) {
-        if (willAdditionOverflow(total, firstDelta)) {
-            return true;
-        }
-        total += firstDelta;
-    }
-    (void)appliedSecond;
-    return false;
-}
+WalletManager::WalletManager() : m_wallets(), m_nextId(1) {}
 
 int WalletManager::addWallet(const std::string& name, Money initialBalance) {
-    if (isBlankName(name) || initialBalance < 0 || findIndexByName(name) != -1) {
+    if (m_nextId == std::numeric_limits<int32_t>::max() ||
+        isBlankName(name) || initialBalance < 0 ||
+        findIndexByName(name) != -1) {
         return Wallet::INVALID_ID;
     }
-    if (m_nextId == std::numeric_limits<int>::max()) {
-        return Wallet::INVALID_ID;
-    }
-    if (wouldExceedTotalBalanceLimit(Wallet::INVALID_ID, initialBalance, Wallet::INVALID_ID, 0)) {
+
+    Money newTotal = 0;
+    if (!checkedAddMoney(getTotalBalance(), initialBalance, newTotal)) {
         return Wallet::INVALID_ID;
     }
 
     int assignedId = m_nextId++;
-    m_wallets.add(Wallet(assignedId, name, initialBalance));
+    Wallet newWallet(assignedId, name, initialBalance);
+    m_wallets.add(newWallet);
+
     return assignedId;
 }
 
+void WalletManager::viewAllWallets() const {
+    std::cout << "\n===== WALLET LIST =====\n";
+
+    int activeCount = 0;
+
+    for (int i = 0; i < m_wallets.getSize(); ++i) {
+        if (m_wallets[i].isDeleted()) continue;
+        ++activeCount;
+
+        std::cout << "ID: " << m_wallets[i].getId()
+                  << " | Name: " << m_wallets[i].getName()
+                  << " | Balance: " << m_wallets[i].getBalance()
+                  << " | Initial balance: " << m_wallets[i].getInitialBalance()
+                  << "\n";
+    }
+
+    if (activeCount == 0) std::cout << "No active wallets found.\n";
+
+    std::cout << "Total balance: " << getTotalBalance() << "\n";
+}
+
 bool WalletManager::editWalletName(int walletId, const std::string& newName) {
-    if (isBlankName(newName)) {
-        return false;
-    }
+    if (isBlankName(newName)) return false;
+
     int targetIdx = findIndexById(walletId);
-    if (targetIdx == -1) {
-        return false;
-    }
+    if (targetIdx == -1) return false;
+
     int duplicateIdx = findIndexByName(newName);
-    if (duplicateIdx != -1 && duplicateIdx != targetIdx) {
-        return false;
-    }
+    if (duplicateIdx != -1 && duplicateIdx != targetIdx) return false;
+
     return m_wallets[targetIdx].setName(newName);
 }
 
 bool WalletManager::deleteWallet(int walletId) {
     int targetIdx = findIndexById(walletId);
-    if (targetIdx == -1) {
-        return false;
-    }
+    if (targetIdx == -1) return false;
+
     m_wallets[targetIdx].setDeleted(true);
     return true;
 }
 
-void WalletManager::viewAllWallets() const {
-    for (int i = 0; i < m_wallets.getSize(); ++i) {
-        if (!m_wallets[i].isDeleted()) {
-            std::cout << "ID: " << m_wallets[i].getId()
-                      << " | Name: " << m_wallets[i].getName()
-                      << " | Balance: " << m_wallets[i].getBalance() << "\n";
-        }
-    }
-}
-
-bool WalletManager::exists(int walletId) const {
-    return findIndexById(walletId) != -1;
-}
+bool WalletManager::exists(int walletId) const { return findIndexById(walletId) != -1; }
 
 int WalletManager::findIndexById(int walletId) const {
+    if (walletId <= Wallet::INVALID_ID) return -1;
+
     for (int i = 0; i < m_wallets.getSize(); ++i) {
-        if (!m_wallets[i].isDeleted() && m_wallets[i].getId() == walletId) {
-            return i;
-        }
+        if (!m_wallets[i].isDeleted() && m_wallets[i].getId() == walletId) return i;
     }
+
     return -1;
 }
 
 int WalletManager::findIndexByName(const std::string& name) const {
+    if (isBlankName(name)) return -1;
+
     for (int i = 0; i < m_wallets.getSize(); ++i) {
-        if (!m_wallets[i].isDeleted() && m_wallets[i].getName() == name) {
-            return i;
-        }
+        if (!m_wallets[i].isDeleted() && m_wallets[i].getName() == name) return i;
     }
+
     return -1;
 }
 
 Wallet* WalletManager::getWalletById(int walletId) {
     int idx = findIndexById(walletId);
+
     return (idx != -1) ? &m_wallets[idx] : nullptr;
 }
 
 const Wallet* WalletManager::getWalletById(int walletId) const {
     int idx = findIndexById(walletId);
+
     return (idx != -1) ? &m_wallets[idx] : nullptr;
 }
 
 std::string WalletManager::getWalletName(int walletId) const {
     const Wallet* wallet = getWalletById(walletId);
-    return wallet ? wallet->getName() : "";
+
+    return (wallet != nullptr) ? wallet->getName() : "";
 }
 
-const Wallet* WalletManager::getStoredWalletById(int walletId) const {
-    int idx = findStoredIndexById(walletId);
-    return (idx != -1) ? &m_wallets[idx] : nullptr;
-}
-
-const DynamicArray<Wallet>& WalletManager::getAllWallets() const {
-    return m_wallets;
-}
+const DynamicArray<Wallet>& WalletManager::getAllWallets() const { return m_wallets; }
 
 int WalletManager::getActiveWalletCount() const {
     int count = 0;
+
     for (int i = 0; i < m_wallets.getSize(); ++i) {
-        if (!m_wallets[i].isDeleted()) {
-            ++count;
+        if (!m_wallets[i].isDeleted()) ++count;
+    }
+
+    return count;
+}
+
+const Wallet* WalletManager::getStoredWalletById(int walletId) const {
+    if (walletId <= Wallet::INVALID_ID) return nullptr;
+
+    for (int i = 0; i < m_wallets.getSize(); ++i) {
+        if (m_wallets[i].getId() == walletId) {
+            return &m_wallets[i];
         }
     }
-    return count;
+
+    return nullptr;
 }
 
 Money WalletManager::getWalletBalance(int walletId) const {
     const Wallet* wallet = getWalletById(walletId);
-    return wallet ? wallet->getBalance() : 0;
+
+    return (wallet != nullptr) ? wallet->getBalance() : 0;
 }
 
 Money WalletManager::getTotalBalance() const {
     Money total = 0;
     for (int i = 0; i < m_wallets.getSize(); ++i) {
         if (!m_wallets[i].isDeleted()) {
-            Money bal = m_wallets[i].getBalance();
-            if (willAdditionOverflow(total, bal)) {
-                return (bal > 0) ? std::numeric_limits<Money>::max()
-                                 : std::numeric_limits<Money>::min();
+            Money nextTotal = 0;
+            if (!checkedAddMoney(total, m_wallets[i].getBalance(), nextTotal)) {
+                return (m_wallets[i].getBalance() > 0)
+                    ? std::numeric_limits<Money>::max()
+                    : std::numeric_limits<Money>::min();
             }
-            total += bal;
+            total = nextTotal;
         }
     }
+
     return total;
 }
 
-bool WalletManager::canWithdraw(int walletId, Money amount, bool allowNegative) const {
-    const Wallet* wallet = getWalletById(walletId);
-    return wallet ? wallet->canWithdraw(amount, allowNegative) : false;
-}
-
 bool WalletManager::deposit(int walletId, Money amount) {
-    if (amount <= 0) {
-        return false;
-    }
     int idx = findIndexById(walletId);
-    if (idx == -1) {
+    if (idx == -1 || amount <= 0) {
         return false;
     }
-    if (wouldExceedTotalBalanceLimit(walletId, amount, Wallet::INVALID_ID, 0)) {
+
+    Money newBalance = 0;
+    if (!checkedAddMoney(m_wallets[idx].getBalance(), amount, newBalance)) {
         return false;
     }
+
+    if (!isValidTotalBalance(m_wallets, idx, newBalance, -1, 0)) {
+        return false;
+    }
+
     return m_wallets[idx].deposit(amount);
 }
 
-bool WalletManager::withdraw(int walletId, Money amount, bool allowNegative) {
-    if (amount <= 0) {
-        return false;
-    }
+bool WalletManager::canWithdraw(int walletId, Money amount, bool allowNegative) const {
     int idx = findIndexById(walletId);
-    if (idx == -1) {
-        return false;
-    }
+    if (idx == -1 || amount <= 0) return false;
+
     if (!m_wallets[idx].canWithdraw(amount, allowNegative)) {
         return false;
     }
-    // Check total balance underflow safely (amount > 0 => -amount is valid unless INT64_MIN, which is < 0)
-    if (wouldExceedTotalBalanceLimit(walletId, -amount, Wallet::INVALID_ID, 0)) {
+
+    Money newBalance = 0;
+    if (!checkedAddMoney(m_wallets[idx].getBalance(), -amount, newBalance)) {
         return false;
     }
+
+    return isValidTotalBalance(m_wallets, idx, newBalance, -1, 0);
+}
+
+bool WalletManager::withdraw(int walletId, Money amount, bool allowNegative) {
+    int idx = findIndexById(walletId);
+    if (idx == -1 || amount <= 0) return false;
+
+    if (!canWithdraw(walletId, amount, allowNegative)) {
+        return false;
+    }
+
     return m_wallets[idx].withdraw(amount, allowNegative);
 }
 
 bool WalletManager::adjustBalance(int walletId, Money delta) {
     int idx = findIndexById(walletId);
-    if (idx == -1) {
-        return false;
-    }
-    if (wouldExceedTotalBalanceLimit(walletId, delta, Wallet::INVALID_ID, 0)) {
-        return false;
-    }
-    return m_wallets[idx].adjustBalance(delta);
-}
+    if (idx == -1) return false;
 
-bool WalletManager::applyBalanceChanges(int walletId, Money delta) {
-    int targetIdx = findStoredIndexById(walletId);
-    if (targetIdx == -1) {
+    Money newBalance = 0;
+    if (!checkedAddMoney(m_wallets[idx].getBalance(), delta, newBalance)) {
         return false;
     }
 
-    Money current = m_wallets[targetIdx].getBalance();
-    if (willAdditionOverflow(current, delta)) {
+    if (!isValidTotalBalance(m_wallets, idx, newBalance, -1, 0)) {
         return false;
     }
 
-    if (!m_wallets[targetIdx].isDeleted() &&
-        wouldExceedTotalBalanceLimit(walletId, delta, Wallet::INVALID_ID, 0)) {
-        return false;
-    }
-
-    m_wallets[targetIdx].setBalance(current + delta);
+    m_wallets[idx].setBalance(newBalance);
     return true;
 }
 
 bool WalletManager::applyBalanceChanges(int firstWalletId, Money firstDelta,
-                                        int secondWalletId, Money secondDelta,
-                                        bool allowNegative) {
-    int firstIdx = findStoredIndexById(firstWalletId);
-    int secondIdx = findStoredIndexById(secondWalletId);
-    if (firstIdx == -1 || secondIdx == -1) {
+                                        int secondWalletId, Money secondDelta) {
+    const int firstIndex = findIndexById(firstWalletId);
+    int secondIndex = -1;
+
+    if (firstIndex == -1) {
         return false;
     }
 
-    // Validate completely BEFORE any mutation (atomic guarantee)
-    if (firstIdx == secondIdx) {
-        Money bal = m_wallets[firstIdx].getBalance();
-        if (willAdditionOverflow(bal, firstDelta)) {
+    if (secondWalletId != Wallet::INVALID_ID) {
+        secondIndex = findIndexById(secondWalletId);
+        if (secondIndex == -1) {
             return false;
         }
-        Money intermediate = bal + firstDelta;
-        if (willAdditionOverflow(intermediate, secondDelta)) {
-            return false;
-        }
-        Money finalBal = intermediate + secondDelta;
-        if (!allowNegative && finalBal < 0) {
-            return false;
-        }
-        if (!m_wallets[firstIdx].isDeleted() &&
-            wouldExceedTotalBalanceLimit(firstWalletId, firstDelta, secondWalletId, secondDelta)) {
-            return false;
-        }
-        m_wallets[firstIdx].setBalance(finalBal);
-        return true;
-    }
-
-    Money firstBal = m_wallets[firstIdx].getBalance();
-    Money secondBal = m_wallets[secondIdx].getBalance();
-
-    if (willAdditionOverflow(firstBal, firstDelta) ||
-        willAdditionOverflow(secondBal, secondDelta)) {
+    } else if (secondDelta != 0) {
         return false;
     }
 
-    Money newFirstBal = firstBal + firstDelta;
-    Money newSecondBal = secondBal + secondDelta;
+    const bool sameWallet = firstIndex == secondIndex;
+    Money firstBalance = 0;
+    Money secondBalance = 0;
 
-    if (!allowNegative && (newFirstBal < 0 || newSecondBal < 0)) {
+    if (!calculateFinalBalance(m_wallets[firstIndex].getBalance(),
+                               firstDelta, sameWallet ? secondDelta : 0,
+                               firstBalance)) {
         return false;
     }
 
-    int activeFirstId = m_wallets[firstIdx].isDeleted() ? Wallet::INVALID_ID : firstWalletId;
-    int activeSecondId = m_wallets[secondIdx].isDeleted() ? Wallet::INVALID_ID : secondWalletId;
-    if (activeFirstId != Wallet::INVALID_ID || activeSecondId != Wallet::INVALID_ID) {
-        if (wouldExceedTotalBalanceLimit(activeFirstId, activeFirstId != Wallet::INVALID_ID ? firstDelta : 0,
-                                         activeSecondId, activeSecondId != Wallet::INVALID_ID ? secondDelta : 0)) {
+    if (secondIndex != -1 && !sameWallet &&
+        !calculateFinalBalance(m_wallets[secondIndex].getBalance(),
+                               secondDelta, 0, secondBalance)) {
+        return false;
+    }
+
+    if (!isValidTotalBalance(m_wallets, firstIndex, firstBalance,
+                             secondIndex, secondBalance)) {
+        return false;
+    }
+
+    m_wallets[firstIndex].setBalance(firstBalance);
+
+    if (secondIndex != -1 && !sameWallet) {
+        m_wallets[secondIndex].setBalance(secondBalance);
+    }
+
+    return true;
+}
+
+bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
+    if (recordFilePath == namePoolPath) {
+        return false;
+    }
+
+    std::ifstream recordFile(recordFilePath, std::ios::binary);
+    std::ifstream namePool(namePoolPath, std::ios::binary);
+
+    if (!recordFile || !namePool) {
+        return false;
+    }
+
+    uint64_t recordFileSize = 0;
+    uint64_t poolSize = 0;
+    BinaryIO::FileHeader header{};
+
+    if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
+        !BinaryIO::getFileSize(namePool, poolSize) ||
+        !BinaryIO::readHeader(recordFile, header) ||
+        !BinaryIO::validateHeader(header, BinaryIO::WALLET_MAGIC,
+                                  BinaryIO::WALLET_RECORD_SIZE, recordFileSize,
+                                  std::numeric_limits<int>::max() - 1) ||
+        poolSize > std::numeric_limits<uint32_t>::max()) {
+        return false;
+    }
+
+    DynamicArray<Wallet> tempWallets(header.recordCount == 0 ?
+                                     4 : static_cast<int>(header.recordCount));
+
+    int maxId = 0;
+    Money totalBalance = 0;
+    for (uint32_t i = 0; i < header.recordCount; ++i) {
+        WalletRecord record{};
+        std::string name;
+
+        if (!readWalletRecord(recordFile, record) ||
+            !BinaryIO::readString(namePool, record.nameOffset, record.nameLength, poolSize, name) ||
+            !isValidWalletRecord(record, name, tempWallets)) {
             return false;
+        }
+
+        if (record.isDeleted == 0) {
+            if (!checkedAddMoney(totalBalance, record.balance, totalBalance)) {
+                return false;
+            }
+        }
+
+        tempWallets.add(Wallet::fromRecord(record, name));
+
+        if (record.id > maxId) {
+            maxId = record.id;
         }
     }
 
-    m_wallets[firstIdx].setBalance(newFirstBal);
-    m_wallets[secondIdx].setBalance(newSecondBal);
+    if (header.nextId <= maxId) {
+        return false;
+    }
+
+    m_wallets = tempWallets;
+    m_nextId = header.nextId;
+
     return true;
 }
 
 bool WalletManager::saveToBinary(const std::string& recordFilePath, const std::string& namePoolPath) const {
-    std::ofstream recOut(recordFilePath, std::ios::binary | std::ios::trunc);
-    std::ofstream poolOut(namePoolPath, std::ios::binary | std::ios::trunc);
-    if (!recOut || !poolOut) {
+    if (recordFilePath == namePoolPath) {
         return false;
     }
 
-    // 20-byte header: 4B magic + 4B version + 4B nextId + 4B recordCount + 4B reserved
-    recOut.write("WALT", 4);
-    if (!recOut.good()) return false;
-    if (!BinaryIO::writeInt32(recOut, WALLET_FORMAT_VERSION)) return false;
-    if (!BinaryIO::writeInt32(recOut, static_cast<int32_t>(m_nextId))) return false;
-    if (!BinaryIO::writeInt32(recOut, static_cast<int32_t>(m_wallets.getSize()))) return false;
-    if (!BinaryIO::writeInt32(recOut, HEADER_RESERVED)) return false;
+    std::ofstream recordFile(recordFilePath, std::ios::binary | std::ios::trunc);
+    std::ofstream namePool(namePoolPath, std::ios::binary | std::ios::trunc);
 
-    uint64_t currentPoolOffset = 0;
+    if (!recordFile || !namePool) {
+        return false;
+    }
 
-    for (int i = 0; i < m_wallets.getSize(); ++i) {
+    uint32_t recordCount = static_cast<uint32_t>(m_wallets.size());
+    if (!BinaryIO::writeHeader(recordFile, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, recordCount, m_nextId)) {
+        return false;
+    }
+
+    for (int i = 0; i < m_wallets.size(); ++i) {
         const Wallet& wallet = m_wallets[i];
-        const std::string& name = wallet.getName();
-        if (name.size() > std::numeric_limits<uint32_t>::max() ||
-            currentPoolOffset > std::numeric_limits<uint32_t>::max() - name.size()) {
-            return false;
-        }
-        uint32_t nameLength = static_cast<uint32_t>(name.size());
 
-        if (!BinaryIO::writeInt32(recOut, static_cast<int32_t>(wallet.getId()))) return false;
-        if (!BinaryIO::writeUint32(recOut, static_cast<uint32_t>(currentPoolOffset))) return false;
-        if (!BinaryIO::writeUint32(recOut, nameLength)) return false;
-        if (!BinaryIO::writeInt64(recOut, static_cast<int64_t>(wallet.getInitialBalance()))) return false;
-        if (!BinaryIO::writeInt64(recOut, static_cast<int64_t>(wallet.getBalance()))) return false;
-        if (!BinaryIO::writeUint8(recOut, static_cast<uint8_t>(wallet.isDeleted() ? 1 : 0))) return false;
+        uint32_t offset = 0;
+        uint32_t length = 0;
 
-        if (nameLength > 0) {
-            poolOut.write(name.data(), static_cast<std::streamsize>(nameLength));
-            if (!poolOut.good()) return false;
-        }
-        currentPoolOffset += nameLength;
-    }
-
-    recOut.flush();
-    poolOut.flush();
-    return recOut.good() && poolOut.good();
-}
-
-bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
-    const bool recExists = BinaryIO::fileExists(recordFilePath);
-    const bool poolExists = BinaryIO::fileExists(namePoolPath);
-    if (!recExists && !poolExists) {
-        return true;
-    }
-    if (recExists != poolExists) {
-        return false;
-    }
-
-    std::ifstream recIn(recordFilePath, std::ios::binary);
-    std::ifstream poolIn(namePoolPath, std::ios::binary);
-    if (!recIn || !poolIn) {
-        return false;
-    }
-
-    uint64_t recFileSize = 0;
-    uint64_t poolFileSize = 0;
-    if (!getStreamSize(recIn, recFileSize) || !getStreamSize(poolIn, poolFileSize)) {
-        return false;
-    }
-
-    int32_t nextId = 0;
-    int32_t recordCount = 0;
-    if (!readAndValidateHeader(recIn, recFileSize, nextId, recordCount)) {
-        return false;
-    }
-
-    DynamicArray<Wallet> loadedWallets;
-    int maxSeenId = 0;
-    Money activeTotal = 0;
-
-    for (int32_t i = 0; i < recordCount; ++i) {
-        int32_t id = 0;
-        uint32_t nameOffset = 0;
-        uint32_t nameLength = 0;
-        int64_t initialBalance = 0;
-        int64_t balance = 0;
-        uint8_t deletedFlag = 0;
-
-        if (!BinaryIO::readInt32(recIn, id)) return false;
-        if (!BinaryIO::readUint32(recIn, nameOffset)) return false;
-        if (!BinaryIO::readUint32(recIn, nameLength)) return false;
-        if (!BinaryIO::readInt64(recIn, initialBalance)) return false;
-        if (!BinaryIO::readInt64(recIn, balance)) return false;
-        if (!BinaryIO::readUint8(recIn, deletedFlag)) return false;
-
-        if (id <= Wallet::INVALID_ID || (deletedFlag != 0 && deletedFlag != 1)) {
-            return false;
-        }
-        if (static_cast<uint64_t>(nameOffset) > poolFileSize ||
-            static_cast<uint64_t>(nameLength) > poolFileSize - static_cast<uint64_t>(nameOffset)) {
+        if (!BinaryIO::appendString(namePool, wallet.getName(), offset, length)) {
             return false;
         }
 
-        std::string name(nameLength, '\0');
-        if (nameLength > 0) {
-            poolIn.clear();
-            poolIn.seekg(static_cast<std::streamoff>(nameOffset), std::ios::beg);
-            if (!poolIn.read(&name[0], static_cast<std::streamsize>(nameLength))) {
-                return false;
-            }
-        }
-        if (isBlankName(name)) {
+        WalletRecord record = wallet.toRecord(offset, length);
+
+        if (!writeWalletRecord(recordFile, record)) {
             return false;
         }
-
-        const bool isDeleted = (deletedFlag != 0);
-        for (int j = 0; j < loadedWallets.getSize(); ++j) {
-            if (loadedWallets[j].getId() == id) {
-                return false;
-            }
-            if (!isDeleted && !loadedWallets[j].isDeleted() && loadedWallets[j].getName() == name) {
-                return false;
-            }
-        }
-
-        if (!isDeleted) {
-            if (willAdditionOverflow(activeTotal, balance)) {
-                return false;
-            }
-            activeTotal += balance;
-        }
-
-        loadedWallets.add(Wallet(id, name, initialBalance, balance, isDeleted));
-        if (id > maxSeenId) {
-            maxSeenId = id;
-        }
     }
 
-    if (nextId <= maxSeenId) {
-        return false;
-    }
+    recordFile.close();
+    namePool.close();
 
-    m_wallets = loadedWallets;
-    m_nextId = static_cast<int>(nextId);
-    return true;
+    return static_cast<bool>(recordFile) && static_cast<bool>(namePool);
 }
 
 bool WalletManager::renameWalletInBinary(int walletId, const std::string& newName,
                                          const std::string& recordFilePath,
                                          const std::string& namePoolPath) {
-    if (isBlankName(newName)) {
+    if (recordFilePath == namePoolPath || isBlankName(newName)) {
         return false;
     }
-    int ramIdx = findIndexById(walletId);
-    if (ramIdx == -1) {
+
+    int targetIdx = findIndexById(walletId);
+    if (targetIdx == -1) {
         return false;
     }
+
     int duplicateIdx = findIndexByName(newName);
-    if (duplicateIdx != -1 && duplicateIdx != ramIdx) {
-        return false;
-    }
-    if (!BinaryIO::fileExists(recordFilePath) || !BinaryIO::fileExists(namePoolPath)) {
+    if (duplicateIdx != -1 && duplicateIdx != targetIdx) {
         return false;
     }
 
-    std::fstream recFile(recordFilePath, std::ios::binary | std::ios::in | std::ios::out);
-    std::fstream poolFile(namePoolPath, std::ios::binary | std::ios::in | std::ios::out);
-    if (!recFile || !poolFile) {
+    std::fstream recordFile(recordFilePath, std::ios::binary | std::ios::in | std::ios::out);
+    std::fstream namePool(namePoolPath, std::ios::binary | std::ios::in | std::ios::out);
+    if (!recordFile || !namePool) {
         return false;
     }
 
-    uint64_t recFileSize = 0;
-    uint64_t poolFileSize = 0;
-    if (!getStreamSize(recFile, recFileSize) || !getStreamSize(poolFile, poolFileSize)) {
+    uint64_t recordFileSize = 0;
+    uint64_t poolSize = 0;
+    BinaryIO::FileHeader header{};
+
+    if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
+        !BinaryIO::getFileSize(namePool, poolSize) ||
+        !BinaryIO::readHeader(recordFile, header) ||
+        !BinaryIO::validateHeader(header, BinaryIO::WALLET_MAGIC,
+                                  BinaryIO::WALLET_RECORD_SIZE, recordFileSize,
+                                  std::numeric_limits<int>::max() - 1) ||
+        poolSize > std::numeric_limits<uint32_t>::max()) {
         return false;
     }
 
-    int32_t nextId = 0;
-    int32_t recordCount = 0;
-    if (!readAndValidateHeader(recFile, recFileSize, nextId, recordCount)) {
+    uint32_t diskIndex = 0;
+    WalletRecord record{};
+    if (!findWalletRecordOnDisk(recordFile, header, walletId, targetIdx, diskIndex, record)) {
         return false;
     }
 
-    int32_t targetDiskIdx = -1;
-    for (int32_t i = 0; i < recordCount; ++i) {
-        const uint64_t recPos = HEADER_SIZE + static_cast<uint64_t>(i) * WALLET_RECORD_SIZE;
-        recFile.clear();
-        recFile.seekg(static_cast<std::streamoff>(recPos), std::ios::beg);
-
-        int32_t diskId = 0;
-        if (!BinaryIO::readInt32(recFile, diskId)) {
-            return false;
-        }
-        if (diskId == walletId) {
-            recFile.seekg(static_cast<std::streamoff>(recPos + DELETED_FLAG_FIELD_POS), std::ios::beg);
-            uint8_t deletedFlag = 1;
-            if (!BinaryIO::readUint8(recFile, deletedFlag) || deletedFlag != 0) {
-                return false;
-            }
-            targetDiskIdx = i;
-            break;
-        }
-    }
-
-    if (targetDiskIdx == -1) {
+    if (record.isDeleted != 0 || !BinaryIO::isValidPoolReference(record.nameOffset, record.nameLength, poolSize)) {
         return false;
     }
 
-    if (newName.size() > std::numeric_limits<uint32_t>::max() ||
-        poolFileSize > std::numeric_limits<uint32_t>::max() - newName.size()) {
+    uint32_t newOffset = 0;
+    uint32_t newLength = 0;
+    if (!BinaryIO::appendString(namePool, newName, newOffset, newLength)) {
         return false;
     }
 
-    // Append new name to Name Pool (preserves existing offsets/integrity)
-    poolFile.clear();
-    poolFile.seekp(0, std::ios::end);
-    const std::streampos appendPos = poolFile.tellp();
-    if (appendPos < 0) {
-        return false;
-    }
-    const uint32_t newOffset = static_cast<uint32_t>(appendPos);
-    const uint32_t newLength = static_cast<uint32_t>(newName.size());
+    record.nameOffset = newOffset;
+    record.nameLength = newLength;
 
-    poolFile.write(newName.data(), static_cast<std::streamsize>(newLength));
-    poolFile.flush();
-    if (!poolFile.good()) {
+    if (!BinaryIO::seekRecordForWrite(recordFile, header, diskIndex) ||
+        !writeWalletRecord(recordFile, record)) {
         return false;
     }
 
-    // Random-access in-place update of nameOffset & nameLength in fixed-size record
-    const uint64_t targetFieldPos = HEADER_SIZE
-        + static_cast<uint64_t>(targetDiskIdx) * WALLET_RECORD_SIZE
-        + NAME_OFFSET_FIELD_POS;
-    recFile.clear();
-    recFile.seekp(static_cast<std::streamoff>(targetFieldPos), std::ios::beg);
-    if (!BinaryIO::writeUint32(recFile, newOffset) ||
-        !BinaryIO::writeUint32(recFile, newLength)) {
-        return false;
-    }
-    recFile.flush();
-    if (!recFile.good()) {
+    recordFile.close();
+    namePool.close();
+    if (!static_cast<bool>(recordFile) || !static_cast<bool>(namePool)) {
         return false;
     }
 
-    return m_wallets[ramIdx].setName(newName);
+    return m_wallets[targetIdx].setName(newName);
 }
 
 bool WalletManager::deleteWalletInBinary(int walletId, const std::string& recordFilePath) {
-    int ramIdx = findIndexById(walletId);
-    if (ramIdx == -1) {
-        return false;
-    }
-    if (!BinaryIO::fileExists(recordFilePath)) {
+    int targetIdx = findIndexById(walletId);
+    if (targetIdx == -1) {
         return false;
     }
 
-    std::fstream recFile(recordFilePath, std::ios::binary | std::ios::in | std::ios::out);
-    if (!recFile) {
+    std::fstream recordFile(recordFilePath, std::ios::binary | std::ios::in | std::ios::out);
+    if (!recordFile) {
         return false;
     }
 
-    uint64_t recFileSize = 0;
-    if (!getStreamSize(recFile, recFileSize)) {
+    uint64_t recordFileSize = 0;
+    BinaryIO::FileHeader header{};
+
+    if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
+        !BinaryIO::readHeader(recordFile, header) ||
+        !BinaryIO::validateHeader(header, BinaryIO::WALLET_MAGIC,
+                                  BinaryIO::WALLET_RECORD_SIZE, recordFileSize,
+                                  std::numeric_limits<int>::max() - 1)) {
         return false;
     }
 
-    int32_t nextId = 0;
-    int32_t recordCount = 0;
-    if (!readAndValidateHeader(recFile, recFileSize, nextId, recordCount)) {
+    uint32_t diskIndex = 0;
+    WalletRecord record{};
+    if (!findWalletRecordOnDisk(recordFile, header, walletId, targetIdx, diskIndex, record)) {
         return false;
     }
 
-    int32_t targetDiskIdx = -1;
-    for (int32_t i = 0; i < recordCount; ++i) {
-        const uint64_t recPos = HEADER_SIZE + static_cast<uint64_t>(i) * WALLET_RECORD_SIZE;
-        recFile.clear();
-        recFile.seekg(static_cast<std::streamoff>(recPos), std::ios::beg);
-
-        int32_t diskId = 0;
-        if (!BinaryIO::readInt32(recFile, diskId)) {
-            return false;
-        }
-        if (diskId == walletId) {
-            recFile.seekg(static_cast<std::streamoff>(recPos + DELETED_FLAG_FIELD_POS), std::ios::beg);
-            uint8_t deletedFlag = 1;
-            if (!BinaryIO::readUint8(recFile, deletedFlag) || deletedFlag != 0) {
-                return false;
-            }
-            targetDiskIdx = i;
-            break;
-        }
-    }
-
-    if (targetDiskIdx == -1) {
+    if (record.isDeleted != 0) {
         return false;
     }
 
-    // Random-access in-place update of soft-delete flag
-    const uint64_t flagPos = HEADER_SIZE
-        + static_cast<uint64_t>(targetDiskIdx) * WALLET_RECORD_SIZE
-        + DELETED_FLAG_FIELD_POS;
-    recFile.clear();
-    recFile.seekp(static_cast<std::streamoff>(flagPos), std::ios::beg);
-    if (!BinaryIO::writeUint8(recFile, 1)) {
-        return false;
-    }
-    recFile.flush();
-    if (!recFile.good()) {
+    record.isDeleted = 1;
+
+    if (!BinaryIO::seekRecordForWrite(recordFile, header, diskIndex) ||
+        !writeWalletRecord(recordFile, record)) {
         return false;
     }
 
-    m_wallets[ramIdx].setDeleted(true);
+    recordFile.close();
+    if (!static_cast<bool>(recordFile)) {
+        return false;
+    }
+
+    m_wallets[targetIdx].setDeleted(true);
     return true;
 }
