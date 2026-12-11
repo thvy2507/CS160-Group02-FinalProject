@@ -2,7 +2,8 @@
  * @file test_master_data.cpp
  * @author TV2 (Khoi)
  * @brief Regression and Sprint 5 tests for Master Data CRUD, wallet balances,
- *        V2 binary snapshot persistence, random-access Rename/Delete, and BinaryIO.
+ *        aggregate overflow on delete, V2 binary snapshot persistence,
+ *        random-access Rename/Delete on temporary snapshots, and BinaryIO.
  */
 
 #include <cassert>
@@ -190,7 +191,7 @@ namespace {
     }
 
     void testWalletOverflowAndAtomicity() {
-        std::cout << "--- Testing Wallet Overflow & Atomic Balance Adjustments ---\n";
+        std::cout << "--- Testing Wallet Overflow, Delete Overflow & Atomic Balance Adjustments ---\n";
         const Money maxVal = std::numeric_limits<Money>::max();
         const Money minVal = std::numeric_limits<Money>::min();
 
@@ -232,6 +233,63 @@ namespace {
         assert(wmNeg.withdraw(n2, 1, true));
         assert(wmNeg.getTotalBalance() == minVal);
 
+        // Aggregate balance overflow when deleting a wallet with a negative balance
+        {
+            const std::string tmpRec = "test_s5_del_overflow.dat";
+            const std::string tmpPool = "test_s5_del_overflow_names.dat";
+            removeFile(tmpRec);
+            removeFile(tmpPool);
+
+            WalletManager wmDel;
+            int wOffset = wmDel.addWallet("NegativeOffset", 0);
+            assert(wmDel.withdraw(wOffset, 100, true)); // -100
+            int wHigh = wmDel.addWallet("HighPositive", maxVal - 50);
+            int wExtra = wmDel.addWallet("ExtraPositive", 100);
+            assert(wOffset == 1 && wHigh == 2 && wExtra == 3);
+            assert(wmDel.getTotalBalance() == maxVal - 50); // -100 + (MAX - 50) + 100 == MAX - 50
+
+            // Deleting wOffset (-100) would push remaining sum to (MAX - 50) + 100 > MAX -> must fail!
+            assert(!wmDel.deleteWallet(wOffset));
+            assert(wmDel.exists(wOffset));
+            assert(wmDel.getActiveWalletCount() == 3);
+            assert(wmDel.getTotalBalance() == maxVal - 50);
+
+            // Random-access delete on a temporary snapshot must also reject and leave disk intact
+            assert(wmDel.saveToBinary(tmpRec, tmpPool));
+            assert(!wmDel.deleteWalletInBinary(wOffset, tmpRec));
+            assert(wmDel.exists(wOffset));
+
+            WalletManager wmReload;
+            assert(wmReload.loadFromBinary(tmpRec, tmpPool));
+            assert(wmReload.exists(wOffset));
+            assert(wmReload.getTotalBalance() == maxVal - 50);
+
+            // Once wExtra is reduced by 50, remaining sum is exact MAX -> deletion must succeed
+            assert(wmDel.withdraw(wExtra, 50));
+            assert(wmDel.deleteWallet(wOffset));
+            assert(!wmDel.exists(wOffset));
+            assert(wmDel.getTotalBalance() == maxVal);
+
+            removeFile(tmpRec);
+            removeFile(tmpPool);
+        }
+
+        // Symmetric check: aggregate balance underflow when deleting a positive wallet offsetting negative wallets
+        {
+            WalletManager wmUnder;
+            int wPos = wmUnder.addWallet("PositiveOffset", 100);
+            int wLow = wmUnder.addWallet("LowNegative", 0);
+            assert(wmUnder.withdraw(wLow, maxVal, true)); // minVal + 1
+            int wExtraNeg = wmUnder.addWallet("ExtraNegative", 0);
+            assert(wmUnder.withdraw(wExtraNeg, 50, true)); // -50
+            assert(wmUnder.getTotalBalance() == minVal + 51);
+
+            // Deleting wPos (+100) would push remaining sum to (minVal + 1) - 50 < minVal -> must fail!
+            assert(!wmUnder.deleteWallet(wPos));
+            assert(wmUnder.exists(wPos));
+            assert(wmUnder.getTotalBalance() == minVal + 51);
+        }
+
         // Atomic applyBalanceChanges (single wallet, same wallet net delta, two wallets)
         WalletManager wmAtom;
         int a = wmAtom.addWallet("WalletA", 1000);
@@ -252,7 +310,7 @@ namespace {
         assert(wmAtom.applyBalanceChanges(a, -300, b, 300));
         assert(wmAtom.getWalletBalance(a) == 700 && wmAtom.getWalletBalance(b) == 800);
 
-        // Same-wallet opposite-sign net delta (even near MAX)
+        // Same-wallet opposite-sign net delta
         assert(wmAtom.applyBalanceChanges(a, -200, a, 50));
         assert(wmAtom.getWalletBalance(a) == 550);
 
@@ -261,11 +319,11 @@ namespace {
         assert(!wmAtom.applyBalanceChanges(a, 100));
         assert(wmAtom.getStoredWalletById(a)->getBalance() == 550);
 
-        std::cout << "-> Wallet Overflow & Atomicity Passed.\n\n";
+        std::cout << "-> Wallet Overflow, Delete Overflow & Atomicity Passed.\n\n";
     }
 
     void testRandomAccessAndMultiSessionPersistence() {
-        std::cout << "--- Testing Random-Access Rename/Delete & Multi-Session Save/Load ---\n";
+        std::cout << "--- Testing Random-Access Rename/Delete (Temporary Snapshots) & Multi-Session Save/Load ---\n";
         const std::string wRec = "test_s5_wallets.dat";
         const std::string wPool = "test_s5_wallet_names.dat";
         const std::string sRec = "test_s5_sources.dat";
@@ -277,7 +335,7 @@ namespace {
         removeFile(sRec); removeFile(sPool);
         removeFile(cRec); removeFile(cPool);
 
-        // Session 1: Create, snapshot save, then repeated random-access Rename/Delete via seekg/seekp
+        // Session 1: Create, snapshot save, then repeated random-access Rename/Delete on temporary snapshot copies
         {
             WalletManager wm;
             IncomeSourceManager ism;

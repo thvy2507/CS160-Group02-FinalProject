@@ -110,6 +110,25 @@ namespace {
         return true;
     }
 
+    // Verifies that removing an active wallet (e.g., one with a negative balance offsetting
+    // near-INT64_MAX wallets, or a positive balance offsetting near-INT64_MIN wallets)
+    // does not cause the remaining active aggregate balance to overflow or underflow.
+    bool isValidTotalBalanceAfterDelete(const DynamicArray<Wallet>& wallets, int deletedIndex) {
+        Money total = 0;
+
+        for (int i = 0; i < wallets.getSize(); ++i) {
+            if (i == deletedIndex || wallets[i].isDeleted()) {
+                continue;
+            }
+
+            if (!checkedAddMoney(total, wallets[i].getBalance(), total)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     bool findWalletRecordOnDisk(std::istream& recordFile,
                                 const BinaryIO::FileHeader& header,
                                 int walletId,
@@ -206,6 +225,10 @@ bool WalletManager::editWalletName(int walletId, const std::string& newName) {
 bool WalletManager::deleteWallet(int walletId) {
     int targetIdx = findIndexById(walletId);
     if (targetIdx == -1) return false;
+
+    if (!isValidTotalBalanceAfterDelete(m_wallets, targetIdx)) {
+        return false;
+    }
 
     m_wallets[targetIdx].setDeleted(true);
     return true;
@@ -512,6 +535,7 @@ bool WalletManager::saveToBinary(const std::string& recordFilePath, const std::s
     return static_cast<bool>(recordFile) && static_cast<bool>(namePool);
 }
 
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
 bool WalletManager::renameWalletInBinary(int walletId, const std::string& newName,
                                          const std::string& recordFilePath,
                                          const std::string& namePoolPath) {
@@ -582,9 +606,14 @@ bool WalletManager::renameWalletInBinary(int walletId, const std::string& newNam
     return m_wallets[targetIdx].setName(newName);
 }
 
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
 bool WalletManager::deleteWalletInBinary(int walletId, const std::string& recordFilePath) {
     int targetIdx = findIndexById(walletId);
     if (targetIdx == -1) {
+        return false;
+    }
+
+    if (!isValidTotalBalanceAfterDelete(m_wallets, targetIdx)) {
         return false;
     }
 
