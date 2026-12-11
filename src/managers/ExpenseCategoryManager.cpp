@@ -1,7 +1,7 @@
 /**
  * @file ExpenseCategoryManager.cpp
  * @author TV2 (Khoi)
- * @brief Implements expense category management operations.
+ * @brief Implements expense category management and V2 binary persistence operations.
  */
 
 #include "managers/ExpenseCategoryManager.h"
@@ -13,6 +13,10 @@
 #include "core/BinaryIO.h"
 
 namespace {
+
+    bool isBlankName(const std::string& name) {
+        return name.find_first_not_of(" \t\r\n") == std::string::npos;
+    }
 
     bool writeExpenseCategoryRecord(std::ostream& file, const ExpenseCategoryRecord& record) {
         return BinaryIO::writeInt32(file, record.id)
@@ -28,12 +32,13 @@ namespace {
             && BinaryIO::readUInt8(file, record.isDeleted);
     }
 
-    bool isValidExpenseCategoryRecord(const ExpenseCategoryRecord& record, const std::string& name, const DynamicArray<ExpenseCategory>& categories) {
-
+    bool isValidExpenseCategoryRecord(const ExpenseCategoryRecord& record,
+                                      const std::string& name,
+                                      const DynamicArray<ExpenseCategory>& categories) {
         if (record.id <= ExpenseCategory::INVALID_ID ||
             record.id == std::numeric_limits<int32_t>::max() ||
             record.isDeleted > 1 ||
-            name.empty()) {
+            isBlankName(name)) {
             return false;
         }
 
@@ -53,12 +58,47 @@ namespace {
         return true;
     }
 
+    bool findExpenseCategoryRecordOnDisk(std::istream& recordFile,
+                                         const BinaryIO::FileHeader& header,
+                                         int categoryId,
+                                         int hintIndex,
+                                         uint32_t& outDiskIndex,
+                                         ExpenseCategoryRecord& outRecord) {
+        if (hintIndex >= 0 && static_cast<uint32_t>(hintIndex) < header.recordCount) {
+            uint32_t idx = static_cast<uint32_t>(hintIndex);
+            ExpenseCategoryRecord candidate{};
+            if (BinaryIO::seekRecordForRead(recordFile, header, idx)
+                && readExpenseCategoryRecord(recordFile, candidate)
+                && candidate.id == categoryId) {
+                outDiskIndex = idx;
+                outRecord = candidate;
+                return true;
+            }
+        }
+
+        for (uint32_t i = 0; i < header.recordCount; ++i) {
+            ExpenseCategoryRecord candidate{};
+            if (!BinaryIO::seekRecordForRead(recordFile, header, i)
+                || !readExpenseCategoryRecord(recordFile, candidate)) {
+                return false;
+            }
+
+            if (candidate.id == categoryId) {
+                outDiskIndex = i;
+                outRecord = candidate;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 } // namespace
 
 ExpenseCategoryManager::ExpenseCategoryManager() : m_categories(), m_nextId(1) {}
 
 int ExpenseCategoryManager::addExpenseCategory(const std::string& name) {
-    if (m_nextId == std::numeric_limits<int32_t>::max() || name.empty() || findIndexByName(name) != -1) {
+    if (m_nextId == std::numeric_limits<int32_t>::max() || isBlankName(name) || findIndexByName(name) != -1) {
         return ExpenseCategory::INVALID_ID;
     }
 
@@ -84,7 +124,7 @@ void ExpenseCategoryManager::viewAllExpenseCategories() const {
 }
 
 bool ExpenseCategoryManager::editExpenseCategory(int categoryId, const std::string& newName) {
-    if (newName.empty()) return false;
+    if (isBlankName(newName)) return false;
 
     int targetIdx = findIndexById(categoryId);
     if (targetIdx == -1) return false;
@@ -116,7 +156,7 @@ int ExpenseCategoryManager::findIndexById(int categoryId) const {
 }
 
 int ExpenseCategoryManager::findIndexByName(const std::string& name) const {
-    if (name.empty()) return -1;
+    if (isBlankName(name)) return -1;
 
     for (int i = 0; i < m_categories.getSize(); ++i) {
         if (!m_categories[i].isDeleted() && m_categories[i].getName() == name) return i;
@@ -153,6 +193,8 @@ int ExpenseCategoryManager::getActiveCount() const {
 }
 
 const ExpenseCategory* ExpenseCategoryManager::getStoredExpenseCategoryById(int categoryId) const {
+    if (categoryId <= ExpenseCategory::INVALID_ID) return nullptr;
+
     for (int i = 0; i < m_categories.getSize(); ++i) {
         if (m_categories[i].getId() == categoryId) {
             return &m_categories[i];
@@ -173,7 +215,8 @@ bool ExpenseCategoryManager::loadFromBinary(const std::string& recordFilePath, c
         return false;
     }
 
-    uint64_t recordFileSize, poolSize;
+    uint64_t recordFileSize = 0;
+    uint64_t poolSize = 0;
     BinaryIO::FileHeader header{};
     if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
         !BinaryIO::getFileSize(namePool, poolSize) ||
@@ -187,8 +230,7 @@ bool ExpenseCategoryManager::loadFromBinary(const std::string& recordFilePath, c
     }
 
     DynamicArray<ExpenseCategory> tempCategories(header.recordCount == 0 ?
-                                                 4 : static_cast<int>(header.recordCount)
-                                                 );
+                                                 4 : static_cast<int>(header.recordCount));
 
     int maxId = 0;
     for (uint32_t i = 0; i < header.recordCount; ++i) {
@@ -237,7 +279,8 @@ bool ExpenseCategoryManager::saveToBinary(const std::string& recordFilePath, con
     for (int i = 0; i < m_categories.size(); ++i) {
         const ExpenseCategory& category = m_categories[i];
 
-        uint32_t offset, length;
+        uint32_t offset = 0;
+        uint32_t length = 0;
         if (!BinaryIO::appendString(namePool, category.getName(), offset, length)) {
             return false;
         }
@@ -253,4 +296,126 @@ bool ExpenseCategoryManager::saveToBinary(const std::string& recordFilePath, con
     namePool.close();
 
     return static_cast<bool>(recordFile) && static_cast<bool>(namePool);
+}
+
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
+bool ExpenseCategoryManager::renameExpenseCategoryInBinary(int categoryId, const std::string& newName,
+                                                           const std::string& recordFilePath,
+                                                           const std::string& namePoolPath) {
+    if (recordFilePath == namePoolPath || isBlankName(newName)) {
+        return false;
+    }
+
+    int targetIdx = findIndexById(categoryId);
+    if (targetIdx == -1) {
+        return false;
+    }
+
+    int duplicateIdx = findIndexByName(newName);
+    if (duplicateIdx != -1 && duplicateIdx != targetIdx) {
+        return false;
+    }
+
+    std::fstream recordFile(recordFilePath, std::ios::binary | std::ios::in | std::ios::out);
+    std::fstream namePool(namePoolPath, std::ios::binary | std::ios::in | std::ios::out);
+    if (!recordFile || !namePool) {
+        return false;
+    }
+
+    uint64_t recordFileSize = 0;
+    uint64_t poolSize = 0;
+    BinaryIO::FileHeader header{};
+
+    if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
+        !BinaryIO::getFileSize(namePool, poolSize) ||
+        !BinaryIO::readHeader(recordFile, header) ||
+        !BinaryIO::validateHeader(
+            header, BinaryIO::EXPENSE_CATEGORY_MAGIC,
+            BinaryIO::EXPENSE_CATEGORY_RECORD_SIZE, recordFileSize,
+            std::numeric_limits<int>::max() - 1) ||
+        poolSize > std::numeric_limits<uint32_t>::max()) {
+        return false;
+    }
+
+    uint32_t diskIndex = 0;
+    ExpenseCategoryRecord record{};
+    if (!findExpenseCategoryRecordOnDisk(recordFile, header, categoryId, targetIdx, diskIndex, record)) {
+        return false;
+    }
+
+    if (record.isDeleted != 0 || !BinaryIO::isValidPoolReference(record.nameOffset, record.nameLength, poolSize)) {
+        return false;
+    }
+
+    uint32_t newOffset = 0;
+    uint32_t newLength = 0;
+    if (!BinaryIO::appendString(namePool, newName, newOffset, newLength)) {
+        return false;
+    }
+
+    record.nameOffset = newOffset;
+    record.nameLength = newLength;
+
+    if (!BinaryIO::seekRecordForWrite(recordFile, header, diskIndex) ||
+        !writeExpenseCategoryRecord(recordFile, record)) {
+        return false;
+    }
+
+    recordFile.close();
+    namePool.close();
+    if (!static_cast<bool>(recordFile) || !static_cast<bool>(namePool)) {
+        return false;
+    }
+
+    return m_categories[targetIdx].setName(newName);
+}
+
+// Random-access utility for working copies / temporary snapshots ONLY (never live data/current/).
+bool ExpenseCategoryManager::deleteExpenseCategoryInBinary(int categoryId, const std::string& recordFilePath) {
+    int targetIdx = findIndexById(categoryId);
+    if (targetIdx == -1) {
+        return false;
+    }
+
+    std::fstream recordFile(recordFilePath, std::ios::binary | std::ios::in | std::ios::out);
+    if (!recordFile) {
+        return false;
+    }
+
+    uint64_t recordFileSize = 0;
+    BinaryIO::FileHeader header{};
+
+    if (!BinaryIO::getFileSize(recordFile, recordFileSize) ||
+        !BinaryIO::readHeader(recordFile, header) ||
+        !BinaryIO::validateHeader(
+            header, BinaryIO::EXPENSE_CATEGORY_MAGIC,
+            BinaryIO::EXPENSE_CATEGORY_RECORD_SIZE, recordFileSize,
+            std::numeric_limits<int>::max() - 1)) {
+        return false;
+    }
+
+    uint32_t diskIndex = 0;
+    ExpenseCategoryRecord record{};
+    if (!findExpenseCategoryRecordOnDisk(recordFile, header, categoryId, targetIdx, diskIndex, record)) {
+        return false;
+    }
+
+    if (record.isDeleted != 0) {
+        return false;
+    }
+
+    record.isDeleted = 1;
+
+    if (!BinaryIO::seekRecordForWrite(recordFile, header, diskIndex) ||
+        !writeExpenseCategoryRecord(recordFile, record)) {
+        return false;
+    }
+
+    recordFile.close();
+    if (!static_cast<bool>(recordFile)) {
+        return false;
+    }
+
+    m_categories[targetIdx].setDeleted(true);
+    return true;
 }
