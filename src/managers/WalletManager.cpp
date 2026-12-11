@@ -168,8 +168,10 @@ namespace {
 
 } // namespace
 
+// Constructors & Destructor
 WalletManager::WalletManager() : m_wallets(), m_nextId(1) {}
 
+// CRUD Operations
 int WalletManager::addWallet(const std::string& name, Money initialBalance) {
     if (m_nextId == std::numeric_limits<int32_t>::max() ||
         isBlankName(name) || initialBalance < 0 ||
@@ -234,6 +236,7 @@ bool WalletManager::deleteWallet(int walletId) {
     return true;
 }
 
+// Search & Access
 bool WalletManager::exists(int walletId) const { return findIndexById(walletId) != -1; }
 
 int WalletManager::findIndexById(int walletId) const {
@@ -298,6 +301,7 @@ const Wallet* WalletManager::getStoredWalletById(int walletId) const {
     return nullptr;
 }
 
+// Balance Operations
 Money WalletManager::getWalletBalance(int walletId) const {
     const Wallet* wallet = getWalletById(walletId);
 
@@ -431,6 +435,7 @@ bool WalletManager::applyBalanceChanges(int firstWalletId, Money firstDelta,
     return true;
 }
 
+// Binary File Operations
 bool WalletManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
     if (recordFilePath == namePoolPath) {
         return false;

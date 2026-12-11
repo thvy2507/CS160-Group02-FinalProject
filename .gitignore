@@ -72,6 +72,8 @@ data/**/*.bin
 data/current/
 data/staging/
 data/backup/
+data/staging.abandoned*/
+data/backup.abandoned*/
 
 # macOS
 .DS_Store

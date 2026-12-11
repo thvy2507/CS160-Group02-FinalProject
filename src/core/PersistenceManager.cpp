@@ -20,6 +20,9 @@ namespace {
     constexpr char STAGING_DIRECTORY[] = "staging";
     constexpr char BACKUP_DIRECTORY[] = "backup";
 
+    // Archive Constants
+    constexpr int MAX_ARCHIVE_ATTEMPTS = 10000;
+
     // Dataset File Names
     struct FilePair {
         const char* record;
@@ -140,7 +143,7 @@ namespace {
             return false;
         }
 
-        for (int suffix = 0; suffix < 10000; suffix++) {
+        for (int suffix = 0; suffix < MAX_ARCHIVE_ATTEMPTS; suffix++) {
             fs::path archived = directory;
             archived += ".abandoned";
 
@@ -316,7 +319,7 @@ bool PersistenceManager::saveAll(const ApplicationData& data) const {
                 return true;
             }
         } catch (...) {
-            // Discard the imcompleta staging dataset.
+            // Discard the incomplete staging dataset.
         }
 
         removeDirectoryBestEffort(staging);
@@ -341,7 +344,7 @@ LoadResult PersistenceManager::inspectDataset() const {
 
     std::error_code error;
 
-    if (!fs::is_directory(fs::symlink_status(root, error)) || error){
+    if (!fs::is_directory(fs::symlink_status(root, error)) || error) {
         return LoadResult::FAILED;
     }
 

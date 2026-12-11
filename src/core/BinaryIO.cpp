@@ -212,7 +212,7 @@ namespace BinaryIO {
 
         uint64_t offset = HEADER_SIZE + static_cast<uint64_t>(index) * header.recordSize;
 
-        if (offset > static_cast<uint64_t>( std::numeric_limits<std::streamoff>::max())) {
+        if (offset > static_cast<uint64_t>(std::numeric_limits<std::streamoff>::max())) {
             return false;
         }
 

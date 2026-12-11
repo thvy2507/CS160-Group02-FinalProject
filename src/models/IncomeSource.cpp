@@ -6,18 +6,22 @@
 
 #include "models/IncomeSource.h"
 
+// Constructors
 IncomeSource::IncomeSource() : m_id(INVALID_ID), m_name(""), m_isDeleted(false) {}
 
 IncomeSource::IncomeSource(int id, const std::string& name, bool isDeleted) : m_id(id), m_name(name), m_isDeleted(isDeleted) {}
 
+// Validation
 bool IncomeSource::isValid() const { return (m_id > INVALID_ID) && (!m_isDeleted) && (!m_name.empty()); }
 
+// Getters
 int IncomeSource::getId() const { return m_id; }
 
 const std::string& IncomeSource::getName() const { return m_name; }
 
 bool IncomeSource::isDeleted() const { return m_isDeleted; }
 
+// Setters
 bool IncomeSource::setName(const std::string& name) {
     if (name.empty()) return false;
 
@@ -27,6 +31,7 @@ bool IncomeSource::setName(const std::string& name) {
 
 void IncomeSource::setDeleted(bool deleted) { m_isDeleted = deleted; }
 
+// Binary Record Conversion
 IncomeSourceRecord IncomeSource::toRecord(uint32_t nameOffset, uint32_t nameLength) const {
     IncomeSourceRecord record{};
     record.id = static_cast<int32_t>(m_id);

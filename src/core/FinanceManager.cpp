@@ -16,7 +16,7 @@
 #include "ui/Dashboard.h"
 #include "ui/StatisticsMenu.h"
 
-// Constructors
+// Constructors & Destructor
 FinanceManager::FinanceManager()
     : m_data(new ApplicationData()) {}
 
@@ -61,7 +61,7 @@ bool FinanceManager::runWithPersistence(const std::string& dataDirectory) {
             return false;
     }
 
-    if (m_data->recurringTransactionManager.getRecurringTransactionCount() > 0){
+    if (m_data->recurringTransactionManager.getRecurringTransactionCount() > 0) {
         std::cout << "\nChecking recurring transaction...\n";
 
         Date today;
@@ -288,7 +288,7 @@ bool FinanceManager::readRecurringDetails(
     return true;
 }
 
-bool FinanceManager::selectTransaction(TransactionType type, const Transaction *&transaction) const {
+bool FinanceManager::selectTransaction(TransactionType type, const Transaction*& transaction) const {
     transaction = nullptr;
 
     bool found = false;
@@ -1235,7 +1235,7 @@ FinanceManager::OperationResult FinanceManager::generateMonthlyTransactions() {
                                                   : OperationResult::FAILED;
 }
 
-bool FinanceManager::processRecurringTransactions(const Date &asOfDate) {
+bool FinanceManager::processRecurringTransactions(const Date& asOfDate) {
     int previousCount = m_data->transactionManager.getTransactionCount();
 
     bool success = m_data->recurringTransactionManager.generateMonthlyTransactions(
