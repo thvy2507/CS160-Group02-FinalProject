@@ -98,8 +98,10 @@ namespace {
 
 } // namespace
 
+// Constructors & Destructor
 IncomeSourceManager::IncomeSourceManager() : m_sources(), m_nextId(1) {}
 
+// CRUD Operations
 int IncomeSourceManager::addIncomeSource(const std::string& name) {
     if (m_nextId == std::numeric_limits<int32_t>::max() || isBlankName(name) || findIndexByName(name) != -1) {
         return IncomeSource::INVALID_ID;
@@ -145,6 +147,7 @@ bool IncomeSourceManager::deleteIncomeSource(int sourceId) {
     return true;
 }
 
+// Search & Access
 bool IncomeSourceManager::exists(int sourceId) const { return findIndexById(sourceId) != -1; }
 
 int IncomeSourceManager::findIndexById(int sourceId) const {
@@ -204,6 +207,7 @@ const IncomeSource* IncomeSourceManager::getStoredIncomeSourceById(int sourceId)
     return nullptr;
 }
 
+// Binary File Operations
 bool IncomeSourceManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
     if (recordFilePath == namePoolPath) {
         return false;

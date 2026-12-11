@@ -1,4 +1,3 @@
-
 /**
  * @file test_core.cpp
  * @author TV1

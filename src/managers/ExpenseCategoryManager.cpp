@@ -95,8 +95,10 @@ namespace {
 
 } // namespace
 
+// Constructors & Destructor
 ExpenseCategoryManager::ExpenseCategoryManager() : m_categories(), m_nextId(1) {}
 
+// CRUD Operations
 int ExpenseCategoryManager::addExpenseCategory(const std::string& name) {
     if (m_nextId == std::numeric_limits<int32_t>::max() || isBlankName(name) || findIndexByName(name) != -1) {
         return ExpenseCategory::INVALID_ID;
@@ -143,6 +145,7 @@ bool ExpenseCategoryManager::deleteExpenseCategory(int categoryId) {
     return true;
 }
 
+// Search & Access
 bool ExpenseCategoryManager::exists(int categoryId) const { return findIndexById(categoryId) != -1; }
 
 int ExpenseCategoryManager::findIndexById(int categoryId) const {
@@ -204,6 +207,7 @@ const ExpenseCategory* ExpenseCategoryManager::getStoredExpenseCategoryById(int 
     return nullptr;
 }
 
+// Binary File Operations
 bool ExpenseCategoryManager::loadFromBinary(const std::string& recordFilePath, const std::string& namePoolPath) {
     if (recordFilePath == namePoolPath) {
         return false;

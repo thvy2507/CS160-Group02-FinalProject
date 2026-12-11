@@ -8,6 +8,7 @@
 
 #include <limits>
 
+// Constructors
 Wallet::Wallet()
     : m_id(INVALID_ID),
       m_name(""),
@@ -29,9 +30,10 @@ Wallet::Wallet(int id, const std::string& name, Money initialBalance, Money curr
       m_balance(currentBalance),
       m_isDeleted(isDeleted) {}
 
+// Validation
 bool Wallet::isValid() const { return (m_id > INVALID_ID) && (!m_isDeleted) && (!m_name.empty()); }
 
-
+// Getters
 int Wallet::getId() const { return m_id; }
 
 const std::string& Wallet::getName() const { return m_name; }
@@ -42,6 +44,7 @@ Money Wallet::getBalance() const { return m_balance; }
 
 bool Wallet::isDeleted() const { return m_isDeleted; }
 
+// Setters
 bool Wallet::setName(const std::string& name) {
     if (name.empty()) return false;
 
@@ -55,6 +58,7 @@ void Wallet::setBalance(Money balance) { m_balance = balance; }
 
 void Wallet::setDeleted(bool deleted) { m_isDeleted = deleted; }
 
+// Balance Operations
 bool Wallet::deposit(Money amount) {
     if (amount <= 0 || m_isDeleted) {
         return false;
@@ -88,6 +92,7 @@ void Wallet::adjustBalance(Money delta) {
     m_balance += delta;
 }
 
+// Binary Record Conversion
 WalletRecord Wallet::toRecord(uint32_t nameOffset, uint32_t nameLength) const {
     WalletRecord record{};
     record.id = static_cast<int32_t>(m_id);

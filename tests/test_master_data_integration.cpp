@@ -8,9 +8,9 @@
 #include <iostream>
 #include <limits>
 
-#include "managers/WalletManager.h"
-#include "managers/IncomeSourceManager.h"
 #include "managers/ExpenseCategoryManager.h"
+#include "managers/IncomeSourceManager.h"
+#include "managers/WalletManager.h"
 
 void testHistoricalLookup() {
     WalletManager wallets;
