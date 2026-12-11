@@ -25,6 +25,8 @@ public:
              const ExpenseCategoryManager& categories) const;
 
 private:
+    enum class ReportNavigation { STAY, LEAVE };
+
     // Menu Helpers
     void runReports(const TransactionManager& transactions,
                     const WalletManager& wallets,
@@ -36,11 +38,12 @@ private:
     bool readDateRange(Date& start, Date& end) const;
 
     // Report Operations
-    bool showDateSummary(const TransactionManager& transactions) const;
-    bool showWalletSummary(const TransactionManager& transactions, const WalletManager& wallets) const;
-    bool showAnnualOverview(const TransactionManager& transactions) const;
-    bool showBreakdown(const TransactionManager& transactions,
-                       bool isIncome,
-                       const IncomeSourceManager* sources,
-                       const ExpenseCategoryManager* categories) const;
+    ReportNavigation showDateSummary(const TransactionManager& transactions) const;
+    ReportNavigation showWalletSummary(const TransactionManager& transactions,
+                                       const WalletManager& wallets) const;
+    ReportNavigation showAnnualOverview(const TransactionManager& transactions) const;
+    ReportNavigation showBreakdown(const TransactionManager& transactions,
+                                   bool isIncome,
+                                   const IncomeSourceManager* sources,
+                                   const ExpenseCategoryManager* categories) const;
 };

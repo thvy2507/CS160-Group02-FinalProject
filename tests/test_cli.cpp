@@ -70,11 +70,10 @@ bool testCompleteWorkflow() {
         "2\n2\n"
         "2\n1\n1\n1\n2000000\n"
         "0\n"
-        "3\n"
-        "1\n01/11/2026\n30/11/2026\n"
-        "1\n20/11/2026\n20/11/2026\n"
-        "1\n01/12/2026\n31/12/2026\n"
-        "1\n30/11/2026\n01/11/2026\n"
+        "3\n1\n01/11/2026\n30/11/2026\n"
+        "3\n1\n20/11/2026\n20/11/2026\n"
+        "3\n1\n01/12/2026\n31/12/2026\n"
+        "3\n1\n30/11/2026\n01/11/2026\n"
         "0\n"
         "4\n2\n"
         "0\n";
@@ -114,6 +113,8 @@ bool testCompleteWorkflow() {
         "Empty date range");
 
     passed &= expectContains(output, "Unable to calculate summary.", "Reject reversed date range");
+    passed &= expectNextMenu(output, "Unable to calculate summary.",
+        "=== STATISTICS ===", "Stay in Statistics after a reversed date range");
 
     passed &= expectContains(output, "ID: 1 | Name: Cash | Balance: 1300000", "Final wallet balance");
 
@@ -266,21 +267,21 @@ bool testRecurringWorkflow() {
         "Generate next monthly occurrence");
 
     passed &= expectContains(output,
-        "ID: 1 | Income | Day 15 of each month | Wallet: 1 | "
-        "70000 VND | Updated Salary | Start: 1/11/2026 | "
-        "End: none | Last generated: 15/12/2026 | Active",
+        "ID: 1 | Income | Wallet: Cash | Source: Salary | "
+        "70,000 VND | Updated Salary | Day 15 of each month | "
+        "Start: 01/11/2026 | End: none | Last generated: 15/12/2026 | Active",
         "View updated recurring schedule");
 
     passed &= expectContains(output,
-        "ID: 1 | Income | 5/11/2026 | Wallet: 1 | 50000 VND | Salary",
+        "ID: 1 | Income | 05/11/2026 | Wallet: Cash | Source: Salary | 50,000 VND | Salary",
         "Preserve original generated income");
 
     passed &= expectContains(output,
-        "ID: 2 | Expense | 10/11/2026 | Wallet: 1 | 30000 VND | Rent",
+        "ID: 2 | Expense | 10/11/2026 | Wallet: Cash | Category: Rent | 30,000 VND | Rent",
         "Preserve expense after deleting schedule");
 
     passed &= expectContains(output,
-        "ID: 3 | Income | 15/12/2026 | Wallet: 1 | 70000 VND | Updated Salary",
+        "ID: 3 | Income | 15/12/2026 | Wallet: Cash | Source: Salary | 70,000 VND | Updated Salary",
         "Apply edited schedule to future occurrence");
 
     passed &= expectContains(output,
@@ -427,7 +428,7 @@ bool testTransactionEditDeleteWorkflow() {
     passed &= expectContains(output, "Transaction updated successfully.", "Update transaction");
 
     passed &= expectContains(output,
-                             "ID: 1 | Income | 2/11/2026 | Wallet: 1 | 80000 VND | Updated Salary",
+                             "ID: 1 | Income | 02/11/2026 | Wallet: Cash | Source: Salary | 80,000 VND | Updated Salary",
                              "View updated income");
 
     passed &= expectContains(output,
@@ -435,7 +436,7 @@ bool testTransactionEditDeleteWorkflow() {
                              "Balance after editing income");
 
     passed &= expectContains(output,
-                             "ID: 2 | Expense | 4/11/2026 | Wallet: 1 | 40000 VND | Updated Food",
+                             "ID: 2 | Expense | 04/11/2026 | Wallet: Cash | Category: Food | 40,000 VND | Updated Food",
                              "View updated expense");
 
     passed &= expectContains(output,
@@ -500,11 +501,11 @@ bool testTransactionEditDeleteInvalidInput() {
     passed &= expectContains(output, "Invalid option.", "Reject invalid deletion confirmation");
 
     passed &= expectContains(output,
-                             "ID: 1 | Income | 1/11/2026 | Wallet: 1 | 50000 VND | Salary",
+                             "ID: 1 | Income | 01/11/2026 | Wallet: Cash | Source: Salary | 50,000 VND | Salary",
                              "Preserve original income");
 
     passed &= expectContains(output,
-                             "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 30000 VND | Food",
+                             "ID: 2 | Expense | 02/11/2026 | Wallet: Cash | Category: Food | 30,000 VND | Food",
                              "Preserve original expense");
 
     passed &= expectContains(output,
@@ -537,11 +538,11 @@ bool testTransactionEditDeleteInsufficientBalance() {
     passed &= expectContains(output, "Unable to delete transaction.", "Reject income deletion with insufficient balance");
 
     passed &= expectContains(output,
-                             "ID: 2 | Expense | 2/11/2026 | Wallet: 1 | 120000 VND | Food",
+                             "ID: 2 | Expense | 02/11/2026 | Wallet: Cash | Category: Food | 120,000 VND | Food",
                              "Preserve expense after failed update");
 
     passed &= expectContains(output,
-                             "ID: 1 | Income | 1/11/2026 | Wallet: 1 | 50000 VND | Salary",
+                             "ID: 1 | Income | 01/11/2026 | Wallet: Cash | Source: Salary | 50,000 VND | Salary",
                              "Preserve income after failed deletion");
 
     passed &= expectContains(output,
@@ -592,11 +593,11 @@ bool testStatisticsIntegration() {
         "2\n5\n1\nFood\n"
         "1\n1\n1\n1\n50000\n01/11/2026\nSalary\n"
         "2\n1\n1\n1\n20000\n02/11/2026\nFood\n"
-        "3\n"
-        "3\n2026\n"
-        "4\n2026\n"
-        "5\n2026\n"
-        "0\n"
+        "3\n1\n01/11/2026\n30/11/2026\n"
+        "3\n2\n1\n01/11/2026\n30/11/2026\n"
+        "3\n3\n2026\n"
+        "3\n4\n2026\n"
+        "3\n5\n2026\n"
         "0\n";
 
     const std::string output = runCli(input);
@@ -611,6 +612,16 @@ bool testStatisticsIntegration() {
 
     passed &= expectContains(output, "Salary (ID 1): 50,000 VND", "Access income breakdown from main menu");
     passed &= expectContains(output, "Food (ID 1): 20,000 VND", "Access expense breakdown from main menu");
+    passed &= expectNextMenu(output, "=== DATE-RANGE SUMMARY ===",
+        "=== DASHBOARD ===", "Return to Dashboard after date-range report");
+    passed &= expectNextMenu(output, "=== WALLET SUMMARY ===",
+        "=== DASHBOARD ===", "Return to Dashboard after wallet report");
+    passed &= expectNextMenu(output, "=== ANNUAL OVERVIEW ===",
+        "=== DASHBOARD ===", "Return to Dashboard after annual overview");
+    passed &= expectNextMenu(output, "=== INCOME BY SOURCE ===",
+        "=== DASHBOARD ===", "Return to Dashboard after income breakdown");
+    passed &= expectNextMenu(output, "=== EXPENSES BY CATEGORY ===",
+        "=== DASHBOARD ===", "Return to Dashboard after expense breakdown");
     const auto reportPosition = output.find("Food (ID 1): 20,000 VND");
     passed &= expectContains(
         reportPosition == std::string::npos ? std::string() : output.substr(reportPosition),
