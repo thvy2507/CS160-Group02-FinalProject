@@ -1,15 +1,15 @@
 /**
  * @file test_master_data.cpp
- * @author TV2
- * @brief Comprehensive Sprint 5 tests for Master Data CRUD, random-access V2 binary I/O,
- *        wallet balance overflow/atomicity, corruption handling, and BinaryIO regressions.
+ * @author TV2 (Khoi)
+ * @brief Regression and Sprint 5 tests for Master Data CRUD, wallet balances,
+ *        V2 binary snapshot persistence, random-access Rename/Delete, and BinaryIO.
  */
+
 #include <cassert>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <sstream>
 #include <string>
 
 #include "core/BinaryIO.h"
@@ -19,465 +19,488 @@
 
 namespace {
 
-void removeFileIfPresent(const std::string& path) {
-    std::remove(path.c_str());
-}
-
-uint64_t fileSizeOf(const std::string& path) {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    assert(in.good());
-    return static_cast<uint64_t>(in.tellg());
-}
-
-void testBinaryIORegression() {
-    const std::string path = "test_s5_bio.bin";
-    removeFileIfPresent(path);
-    assert(!BinaryIO::fileExists(path));
-
-    {
-        std::ofstream out(path, std::ios::binary | std::ios::trunc);
-        assert(out.good());
-        assert(BinaryIO::writeInt32(out, -123456));
-        assert(BinaryIO::writeUint32(out, 4000000000U));
-        assert(BinaryIO::writeInt64(out, std::numeric_limits<int64_t>::max()));
-        assert(BinaryIO::writeInt64(out, std::numeric_limits<int64_t>::min()));
-        assert(BinaryIO::writeUint8(out, 255));
+    void removeFile(const std::string& path) {
+        std::remove(path.c_str());
     }
 
-    assert(BinaryIO::fileExists(path));
-    {
-        std::ifstream in(path, std::ios::binary);
-        assert(in.good());
-        int32_t i32 = 0;
-        uint32_t u32 = 0;
-        int64_t i64Max = 0;
-        int64_t i64Min = 0;
-        uint8_t u8 = 0;
-        assert(BinaryIO::readInt32(in, i32) && i32 == -123456);
-        assert(BinaryIO::readUint32(in, u32) && u32 == 4000000000U);
-        assert(BinaryIO::readInt64(in, i64Max) && i64Max == std::numeric_limits<int64_t>::max());
-        assert(BinaryIO::readInt64(in, i64Min) && i64Min == std::numeric_limits<int64_t>::min());
-        assert(BinaryIO::readUint8(in, u8) && u8 == 255);
+    uint64_t getDiskFileSize(const std::string& path) {
+        std::ifstream file(path, std::ios::binary);
+        assert(file.good());
+        uint64_t size = 0;
+        assert(BinaryIO::getFileSize(file, size));
+        return size;
     }
 
-    removeFileIfPresent(path);
-}
+    void testBinaryIORegression() {
+        std::cout << "--- Testing BinaryIO Regression ---\n";
+        const std::string path = "test_s5_binaryio.bin";
+        const std::string poolPath = "test_s5_binaryio_pool.bin";
+        removeFile(path);
+        removeFile(poolPath);
 
-void testCrudAndValidation() {
-    WalletManager wm;
-    IncomeSourceManager ism;
-    ExpenseCategoryManager ecm;
+        {
+            std::ofstream out(path, std::ios::binary | std::ios::trunc);
+            assert(out.good());
+            assert(BinaryIO::writeHeader(out, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, 1, 2));
+            assert(BinaryIO::writeInt32(out, 1));
+            assert(BinaryIO::writeUInt32(out, 0));
+            assert(BinaryIO::writeUInt32(out, 4));
+            assert(BinaryIO::writeInt64(out, std::numeric_limits<int64_t>::max()));
+            assert(BinaryIO::writeInt64(out, std::numeric_limits<int64_t>::min()));
+            assert(BinaryIO::writeUInt8(out, 0));
+        }
 
-    // Invalid creations: empty, whitespace, negative balance
-    assert(wm.addWallet("", 100) == Wallet::INVALID_ID);
-    assert(wm.addWallet("   \t ", 100) == Wallet::INVALID_ID);
-    assert(wm.addWallet("Cash", -1) == Wallet::INVALID_ID);
-    assert(ism.addIncomeSource("") == IncomeSource::INVALID_ID);
-    assert(ism.addIncomeSource("  ") == IncomeSource::INVALID_ID);
-    assert(ecm.addExpenseCategory("") == ExpenseCategory::INVALID_ID);
-    assert(ecm.addExpenseCategory("\n\t") == ExpenseCategory::INVALID_ID);
+        {
+            std::ifstream in(path, std::ios::binary);
+            assert(in.good());
+            uint64_t size = 0;
+            BinaryIO::FileHeader header{};
+            assert(BinaryIO::getFileSize(in, size));
+            assert(size == BinaryIO::HEADER_SIZE + BinaryIO::WALLET_RECORD_SIZE);
+            assert(BinaryIO::readHeader(in, header));
+            assert(BinaryIO::validateHeader(header, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, size, 100));
+            assert(BinaryIO::seekRecordForRead(in, header, 0));
 
-    // Valid additions and duplicate rejection
-    int w1 = wm.addWallet("Cash", 50000);
-    int w2 = wm.addWallet("Bank", 150000);
-    assert(w1 == 1 && w2 == 2);
-    assert(wm.addWallet("Cash", 0) == Wallet::INVALID_ID);
-    assert(wm.getActiveWalletCount() == 2);
+            int32_t id = 0;
+            uint32_t off = 0, len = 0;
+            int64_t vMax = 0, vMin = 0;
+            uint8_t del = 1;
+            assert(BinaryIO::readInt32(in, id) && id == 1);
+            assert(BinaryIO::readUInt32(in, off) && off == 0);
+            assert(BinaryIO::readUInt32(in, len) && len == 4);
+            assert(BinaryIO::readInt64(in, vMax) && vMax == std::numeric_limits<int64_t>::max());
+            assert(BinaryIO::readInt64(in, vMin) && vMin == std::numeric_limits<int64_t>::min());
+            assert(BinaryIO::readUInt8(in, del) && del == 0);
+        }
 
-    int s1 = ism.addIncomeSource("Salary");
-    int s2 = ism.addIncomeSource("Bonus");
-    assert(s1 == 1 && s2 == 2);
-    assert(ism.addIncomeSource("Salary") == IncomeSource::INVALID_ID);
-    assert(ism.getActiveCount() == 2);
+        {
+            std::ofstream poolOut(poolPath, std::ios::binary | std::ios::trunc);
+            uint32_t off1 = 0, len1 = 0, off2 = 0, len2 = 0;
+            assert(BinaryIO::appendString(poolOut, "Cash", off1, len1));
+            assert(off1 == 0 && len1 == 4);
+            assert(BinaryIO::appendString(poolOut, "Savings", off2, len2));
+            assert(off2 == 4 && len2 == 7);
+        }
 
-    int c1 = ecm.addExpenseCategory("Food");
-    int c2 = ecm.addExpenseCategory("Rent");
-    assert(c1 == 1 && c2 == 2);
-    assert(ecm.addExpenseCategory("Food") == ExpenseCategory::INVALID_ID);
-    assert(ecm.getActiveCount() == 2);
+        {
+            std::ifstream poolIn(poolPath, std::ios::binary);
+            uint64_t poolSize = 0;
+            assert(BinaryIO::getFileSize(poolIn, poolSize) && poolSize == 11);
+            std::string s1, s2;
+            assert(BinaryIO::readString(poolIn, 0, 4, poolSize, s1) && s1 == "Cash");
+            assert(BinaryIO::readString(poolIn, 4, 7, poolSize, s2) && s2 == "Savings");
+            assert(!BinaryIO::isValidPoolReference(8, 5, poolSize));
+        }
 
-    // Edit validations
-    assert(!wm.editWalletName(w1, ""));
-    assert(!wm.editWalletName(w1, "   "));
-    assert(!wm.editWalletName(w1, "Bank")); // duplicate
-    assert(!wm.editWalletName(999, "Ghost")); // invalid ID
-    assert(wm.editWalletName(w1, "Cash")); // same name OK
-    assert(wm.editWalletName(w1, "Pocket Cash"));
-    assert(wm.getWalletName(w1) == "Pocket Cash");
+        removeFile(path);
+        removeFile(poolPath);
+        std::cout << "-> BinaryIO Regression Passed.\n\n";
+    }
 
-    assert(!ism.editIncomeSource(s1, "Bonus"));
-    assert(!ism.editIncomeSource(999, "Other"));
-    assert(ism.editIncomeSource(s1, "Monthly Salary"));
-    assert(ism.getIncomeSourceName(s1) == "Monthly Salary");
-
-    assert(!ecm.editExpenseCategory(c1, "Rent"));
-    assert(!ecm.editExpenseCategory(999, "Other"));
-    assert(ecm.editExpenseCategory(c1, "Dining"));
-    assert(ecm.getExpenseCategoryName(c1) == "Dining");
-
-    // Soft-delete, historical preservation, and name reuse after delete
-    assert(wm.deleteWallet(w1));
-    assert(!wm.deleteWallet(w1)); // double delete fails
-    assert(!wm.exists(w1));
-    assert(wm.getWalletById(w1) == nullptr);
-    assert(wm.getStoredWalletById(w1) != nullptr);
-    assert(wm.getStoredWalletById(w1)->getName() == "Pocket Cash");
-    assert(wm.getStoredWalletById(w1)->isDeleted());
-    assert(!wm.editWalletName(w1, "Cannot Edit Deleted"));
-
-    int w3 = wm.addWallet("Pocket Cash", 1000); // reuse name of deleted wallet allowed
-    assert(w3 == 3);
-
-    assert(ism.deleteIncomeSource(s1));
-    assert(!ism.exists(s1));
-    assert(ism.getStoredIncomeSourceById(s1) != nullptr);
-    assert(ism.getStoredIncomeSourceById(s1)->getName() == "Monthly Salary");
-    assert(ism.addIncomeSource("Monthly Salary") == 3);
-
-    assert(ecm.deleteExpenseCategory(c1));
-    assert(!ecm.exists(c1));
-    assert(ecm.getStoredExpenseCategoryById(c1) != nullptr);
-    assert(ecm.getStoredExpenseCategoryById(c1)->getName() == "Dining");
-    assert(ecm.addExpenseCategory("Dining") == 3);
-}
-
-void testWalletBalanceOverflowAndAtomicity() {
-    WalletManager wm;
-    const Money maxVal = std::numeric_limits<Money>::max();
-    const Money minVal = std::numeric_limits<Money>::min();
-
-    int w1 = wm.addWallet("Primary", maxVal - 100);
-    int w2 = wm.addWallet("Secondary", 50);
-    assert(w1 == 1 && w2 == 2);
-    assert(wm.getTotalBalance() == maxVal - 50);
-
-    // Adding a wallet that would overflow total balance must fail
-    assert(wm.addWallet("OverflowWallet", 51) == Wallet::INVALID_ID);
-    assert(wm.getActiveWalletCount() == 2);
-
-    // Deposit overflowing total balance (even if single wallet wouldn't) must fail & preserve balance
-    assert(!wm.deposit(w2, 51));
-    assert(wm.getWalletBalance(w2) == 50);
-    assert(wm.getTotalBalance() == maxVal - 50);
-
-    // Exact total balance limit succeeds
-    assert(wm.deposit(w2, 50));
-    assert(wm.getWalletBalance(w2) == 100);
-    assert(wm.getTotalBalance() == maxVal);
-
-    // Single-wallet positive overflow must fail
-    assert(!wm.deposit(w1, 1));
-    assert(wm.getWalletBalance(w1) == maxVal - 100);
-
-    // Withdraw checks
-    assert(!wm.withdraw(w2, 0));
-    assert(!wm.withdraw(w2, -10));
-    assert(!wm.withdraw(w2, 101, false));
-    assert(wm.getWalletBalance(w2) == 100);
-    assert(wm.withdraw(w2, 150, true));
-    assert(wm.getWalletBalance(w2) == -50);
-
-    // Negative underflow check (UB-free)
-    WalletManager wmNeg;
-    int wn1 = wmNeg.addWallet("Neg1", 0);
-    int wn2 = wmNeg.addWallet("Neg2", 0);
-    assert(wmNeg.withdraw(wn1, maxVal, true)); // -maxVal == minVal + 1
-    assert(wmNeg.getWalletBalance(wn1) == minVal + 1);
-    assert(!wmNeg.withdraw(wn1, 2, true)); // would underflow single wallet
-    assert(wmNeg.getWalletBalance(wn1) == minVal + 1);
-    assert(!wmNeg.withdraw(wn2, 2, true)); // would underflow total balance
-    assert(wmNeg.getWalletBalance(wn2) == 0);
-    assert(wmNeg.withdraw(wn2, 1, true)); // exact minVal total succeeds
-    assert(wmNeg.getTotalBalance() == minVal);
-
-    // Atomic 2-wallet applyBalanceChanges (e.g., Transaction Edit moving from wallet A to wallet B)
-    WalletManager wmAtom;
-    int a = wmAtom.addWallet("WalletA", 1000);
-    int b = wmAtom.addWallet("WalletB", 500);
-    assert(a == 1 && b == 2);
-
-    // Failure on second wallet (negative disallowed) must NOT modify first wallet
-    assert(!wmAtom.applyBalanceChanges(a, 200, b, -600, false));
-    assert(wmAtom.getWalletBalance(a) == 1000);
-    assert(wmAtom.getWalletBalance(b) == 500);
-
-    // Failure on non-existent second wallet must NOT modify first wallet
-    assert(!wmAtom.applyBalanceChanges(a, 200, 999, 100, true));
-    assert(wmAtom.getWalletBalance(a) == 1000);
-
-    // Valid atomic 2-wallet adjustment succeeds on both
-    assert(wmAtom.applyBalanceChanges(a, -300, b, 300, false));
-    assert(wmAtom.getWalletBalance(a) == 700);
-    assert(wmAtom.getWalletBalance(b) == 800);
-
-    // Same-wallet combined atomic adjustment
-    assert(wmAtom.applyBalanceChanges(a, -200, a, 50, false));
-    assert(wmAtom.getWalletBalance(a) == 550);
-
-    // Referenced/soft-deleted wallet adjustment (Transaction Delete on historical wallet)
-    assert(wmAtom.deleteWallet(a));
-    assert(wmAtom.getTotalBalance() == 800); // deleted wallet excluded from active total
-    assert(wmAtom.applyBalanceChanges(a, 150));
-    assert(wmAtom.getStoredWalletById(a)->getBalance() == 700);
-    assert(wmAtom.getTotalBalance() == 800);
-}
-
-void testRandomAccessRenameDeleteAndMultiSessionPersistence() {
-    const std::string wRec = "test_s5_wallets.bin";
-    const std::string wPool = "test_s5_walletNames.bin";
-    const std::string sRec = "test_s5_sources.bin";
-    const std::string sPool = "test_s5_sourceNames.bin";
-    const std::string cRec = "test_s5_categories.bin";
-    const std::string cPool = "test_s5_categoryNames.bin";
-
-    removeFileIfPresent(wRec);
-    removeFileIfPresent(wPool);
-    removeFileIfPresent(sRec);
-    removeFileIfPresent(sPool);
-    removeFileIfPresent(cRec);
-    removeFileIfPresent(cPool);
-
-    // Session 1: Create initial data and save snapshot
-    {
+    void testWalletOperations() {
+        std::cout << "--- Testing WalletManager CRUD & Balances ---\n";
         WalletManager wm;
-        IncomeSourceManager ism;
-        ExpenseCategoryManager ecm;
 
-        assert(wm.addWallet("Cash", 1000) == 1);
-        assert(wm.addWallet("Bank", 2000) == 2);
-        assert(ism.addIncomeSource("Salary") == 1);
-        assert(ism.addIncomeSource("Stock") == 2);
-        assert(ecm.addExpenseCategory("Food") == 1);
-        assert(ecm.addExpenseCategory("Travel") == 2);
+        int w1 = wm.addWallet("Tien mat", 500000);
+        assert(w1 == 1);
+        int w2 = wm.addWallet("The tin dung", 0);
+        assert(w2 == 2);
 
-        assert(wm.saveToBinary(wRec, wPool));
-        assert(ism.saveToBinary(sRec, sPool));
-        assert(ecm.saveToBinary(cRec, cPool));
+        // Duplicate, empty, blank, negative initial balance
+        assert(wm.addWallet("Tien mat", 100000) == Wallet::INVALID_ID);
+        assert(wm.addWallet("", 100) == Wallet::INVALID_ID);
+        assert(wm.addWallet("   \t ", 100) == Wallet::INVALID_ID);
+        assert(wm.addWallet("Vi ao", -50) == Wallet::INVALID_ID);
 
-        const uint64_t initialWalletRecSize = fileSizeOf(wRec);
-        const uint64_t initialWalletPoolSize = fileSizeOf(wPool);
-        assert(initialWalletRecSize == 20 + 2 * 29);
+        assert(wm.editWalletName(w1, "Tien mat (VND)"));
+        assert(wm.getWalletName(w1) == "Tien mat (VND)");
+        assert(!wm.editWalletName(w1, "The tin dung"));
+        assert(!wm.editWalletName(w1, ""));
+        assert(!wm.editWalletName(w1, "   "));
+        assert(!wm.editWalletName(999, "Ghost"));
 
-        // Repeated random-access Rename & Delete in binary via seekg/seekp
-        assert(wm.renameWalletInBinary(1, "Cash Renamed 1", wRec, wPool));
-        assert(wm.renameWalletInBinary(1, "Cash Final", wRec, wPool));
-        assert(!wm.renameWalletInBinary(1, "Bank", wRec, wPool)); // duplicate rejected
-        assert(!wm.renameWalletInBinary(99, "Nope", wRec, wPool)); // invalid ID rejected
-        assert(wm.deleteWalletInBinary(2, wRec));
-        assert(!wm.deleteWalletInBinary(2, wRec)); // already deleted
-        assert(!wm.renameWalletInBinary(2, "DeletedRename", wRec, wPool));
+        assert(wm.deposit(w1, 100000));
+        assert(wm.getWalletBalance(w1) == 600000);
+        assert(!wm.deposit(w1, -50000));
+        assert(!wm.deposit(w1, 0));
 
-        // Fixed-size record file size unchanged; Name Pool grew append-only
-        assert(fileSizeOf(wRec) == initialWalletRecSize);
-        assert(fileSizeOf(wPool) == initialWalletPoolSize + std::string("Cash Renamed 1").size() + std::string("Cash Final").size());
+        assert(wm.withdraw(w1, 200000));
+        assert(wm.getWalletBalance(w1) == 400000);
 
-        assert(ism.renameIncomeSourceInBinary(1, "Main Salary", sRec, sPool));
-        assert(ism.deleteIncomeSourceInBinary(2, sRec));
-        assert(fileSizeOf(sRec) == 20 + 2 * 13);
+        assert(!wm.withdraw(w1, 900000));
+        assert(wm.withdraw(w1, 900000, true));
+        assert(wm.getWalletBalance(w1) == -500000);
+        assert(wm.getTotalBalance() == -500000);
 
-        assert(ecm.renameExpenseCategoryInBinary(1, "Groceries", cRec, cPool));
-        assert(ecm.deleteExpenseCategoryInBinary(2, cRec));
-        assert(fileSizeOf(cRec) == 20 + 2 * 13);
-    }
-
-    // Session 2: Reload after random-access mutations, verify historical refs & nextId, add more, snapshot save
-    {
-        WalletManager wm;
-        IncomeSourceManager ism;
-        ExpenseCategoryManager ecm;
-
-        assert(wm.loadFromBinary(wRec, wPool));
-        assert(ism.loadFromBinary(sRec, sPool));
-        assert(ecm.loadFromBinary(cRec, cPool));
-
+        assert(wm.deleteWallet(w1));
+        assert(!wm.deleteWallet(w1));
+        assert(!wm.exists(w1));
         assert(wm.getActiveWalletCount() == 1);
-        assert(wm.getWalletName(1) == "Cash Final");
-        assert(wm.getWalletBalance(1) == 1000);
-        assert(!wm.exists(2));
-        assert(wm.getStoredWalletById(2) != nullptr);
-        assert(wm.getStoredWalletById(2)->getName() == "Bank");
-        assert(wm.getStoredWalletById(2)->getBalance() == 2000);
 
-        assert(ism.getIncomeSourceName(1) == "Main Salary");
-        assert(!ism.exists(2));
-        assert(ism.getStoredIncomeSourceById(2)->getName() == "Stock");
+        // Historical reference preserved after delete
+        const Wallet* stored = wm.getStoredWalletById(w1);
+        assert(stored != nullptr && stored->isDeleted() && stored->getName() == "Tien mat (VND)");
+        assert(!wm.editWalletName(w1, "CannotRenameDeleted"));
 
-        assert(ecm.getExpenseCategoryName(1) == "Groceries");
-        assert(!ecm.exists(2));
-        assert(ecm.getStoredExpenseCategoryById(2)->getName() == "Travel");
+        int w3 = wm.addWallet("Vi moi", 0);
+        assert(w3 == 3);
 
-        // Verify nextId restoration (must be 3, never reusing 2)
-        assert(wm.addWallet("Savings", 5000) == 3);
-        assert(ism.addIncomeSource("Freelance") == 3);
-        assert(ecm.addExpenseCategory("Health") == 3);
-
-        assert(wm.saveToBinary(wRec, wPool));
-        assert(ism.saveToBinary(sRec, sPool));
-        assert(ecm.saveToBinary(cRec, cPool));
+        std::cout << "-> WalletManager CRUD Passed.\n\n";
     }
 
-    // Session 3: Reload compacted snapshot and confirm everything survived across 3 sessions
-    {
-        WalletManager wm;
+    void testIncomeSourceAndExpenseCategoryCrud() {
+        std::cout << "--- Testing IncomeSourceManager & ExpenseCategoryManager CRUD ---\n";
         IncomeSourceManager ism;
         ExpenseCategoryManager ecm;
 
-        assert(wm.loadFromBinary(wRec, wPool));
-        assert(ism.loadFromBinary(sRec, sPool));
-        assert(ecm.loadFromBinary(cRec, cPool));
+        assert(ism.addIncomeSource("") == IncomeSource::INVALID_ID);
+        assert(ism.addIncomeSource("   ") == IncomeSource::INVALID_ID);
+        int s1 = ism.addIncomeSource("Luong");
+        int s2 = ism.addIncomeSource("Thuong");
+        assert(s1 == 1 && s2 == 2);
+        assert(ism.addIncomeSource("Luong") == IncomeSource::INVALID_ID);
+        assert(!ism.editIncomeSource(s1, "Thuong"));
+        assert(!ism.editIncomeSource(999, "Khac"));
+        assert(ism.editIncomeSource(s1, "Luong chinh"));
+        assert(ism.getIncomeSourceName(s1) == "Luong chinh");
+        assert(ism.deleteIncomeSource(s1));
+        assert(!ism.exists(s1));
+        assert(ism.getStoredIncomeSourceById(s1) != nullptr);
+        assert(ism.getStoredIncomeSourceById(s1)->getName() == "Luong chinh");
+        assert(ism.addIncomeSource("Luong chinh") == 3);
 
-        assert(wm.getActiveWalletCount() == 2);
-        assert(wm.getTotalBalance() == 6000);
-        assert(wm.getWalletName(3) == "Savings");
-        assert(wm.getStoredWalletById(2)->getName() == "Bank");
-        assert(wm.addWallet("Next", 0) == 4);
+        assert(ecm.addExpenseCategory("") == ExpenseCategory::INVALID_ID);
+        assert(ecm.addExpenseCategory("\t\n") == ExpenseCategory::INVALID_ID);
+        int c1 = ecm.addExpenseCategory("An uong");
+        int c2 = ecm.addExpenseCategory("Di lai");
+        assert(c1 == 1 && c2 == 2);
+        assert(ecm.addExpenseCategory("An uong") == ExpenseCategory::INVALID_ID);
+        assert(!ecm.editExpenseCategory(c1, "Di lai"));
+        assert(!ecm.editExpenseCategory(999, "Khac"));
+        assert(ecm.editExpenseCategory(c1, "Am thuc"));
+        assert(ecm.getExpenseCategoryName(c1) == "Am thuc");
+        assert(ecm.deleteExpenseCategory(c1));
+        assert(!ecm.exists(c1));
+        assert(ecm.getActiveCount() == 1);
+        assert(ecm.getStoredExpenseCategoryById(c1) != nullptr);
+        assert(ecm.getStoredExpenseCategoryById(c1)->getName() == "Am thuc");
+        assert(ecm.addExpenseCategory("Am thuc") == 3);
 
-        assert(ism.getIncomeSourceName(3) == "Freelance");
-        assert(ism.getStoredIncomeSourceById(2)->getName() == "Stock");
-
-        assert(ecm.getExpenseCategoryName(3) == "Health");
-        assert(ecm.getStoredExpenseCategoryById(2)->getName() == "Travel");
+        std::cout << "-> IncomeSource & ExpenseCategory CRUD Passed.\n\n";
     }
 
-    removeFileIfPresent(wRec);
-    removeFileIfPresent(wPool);
-    removeFileIfPresent(sRec);
-    removeFileIfPresent(sPool);
-    removeFileIfPresent(cRec);
-    removeFileIfPresent(cPool);
-}
+    void testWalletOverflowAndAtomicity() {
+        std::cout << "--- Testing Wallet Overflow & Atomic Balance Adjustments ---\n";
+        const Money maxVal = std::numeric_limits<Money>::max();
+        const Money minVal = std::numeric_limits<Money>::min();
 
-void testCorruptedBinaryFiles() {
-    const std::string wRec = "test_s5_corrupt_w.bin";
-    const std::string wPool = "test_s5_corrupt_wp.bin";
+        WalletManager wm;
+        int w1 = wm.addWallet("Primary", maxVal - 100);
+        int w2 = wm.addWallet("Secondary", 50);
+        assert(w1 == 1 && w2 == 2);
+        assert(wm.getTotalBalance() == maxVal - 50);
 
-    removeFileIfPresent(wRec);
-    removeFileIfPresent(wPool);
+        // Total balance overflow on addWallet, deposit, adjustBalance
+        assert(wm.addWallet("Overflow", 51) == Wallet::INVALID_ID);
+        assert(!wm.deposit(w2, 51));
+        assert(wm.getWalletBalance(w2) == 50);
+        assert(!wm.adjustBalance(w2, 51));
+        assert(wm.getWalletBalance(w2) == 50);
 
-    WalletManager wm;
-    int existingId = wm.addWallet("SafeWallet", 777);
-    assert(existingId == 1);
+        // Exact limit succeeds
+        assert(wm.deposit(w2, 50));
+        assert(wm.getWalletBalance(w2) == 100);
+        assert(wm.getTotalBalance() == maxVal);
 
-    // 1. Missing pair (only record file exists) -> must fail & preserve RAM
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        out.write("WALT", 4);
+        // Single wallet overflow fails and preserves balance
+        assert(!wm.deposit(w1, 1));
+        assert(!wm.adjustBalance(w1, 1));
+        assert(wm.getWalletBalance(w1) == maxVal - 100);
+
+        // Underflow checks on withdraw & adjustBalance
+        WalletManager wmNeg;
+        int n1 = wmNeg.addWallet("Neg1", 0);
+        int n2 = wmNeg.addWallet("Neg2", 0);
+        assert(wmNeg.withdraw(n1, maxVal, true)); // balance = minVal + 1
+        assert(wmNeg.getWalletBalance(n1) == minVal + 1);
+        assert(!wmNeg.withdraw(n1, 2, true)); // single wallet underflow
+        assert(!wmNeg.adjustBalance(n1, -2));
+        assert(wmNeg.getWalletBalance(n1) == minVal + 1);
+        assert(!wmNeg.withdraw(n2, 2, true)); // total balance underflow
+        assert(!wmNeg.adjustBalance(n2, -2));
+        assert(wmNeg.getWalletBalance(n2) == 0);
+        assert(wmNeg.withdraw(n2, 1, true));
+        assert(wmNeg.getTotalBalance() == minVal);
+
+        // Atomic applyBalanceChanges (single wallet, same wallet net delta, two wallets)
+        WalletManager wmAtom;
+        int a = wmAtom.addWallet("WalletA", 1000);
+        int b = wmAtom.addWallet("WalletB", 500);
+        assert(a == 1 && b == 2);
+
+        // Invalid second wallet or negative result must NOT mutate first wallet
+        assert(!wmAtom.applyBalanceChanges(a, 200, b, -600));
+        assert(wmAtom.getWalletBalance(a) == 1000 && wmAtom.getWalletBalance(b) == 500);
+
+        assert(!wmAtom.applyBalanceChanges(a, 200, 999, 100));
+        assert(wmAtom.getWalletBalance(a) == 1000);
+
+        assert(!wmAtom.applyBalanceChanges(a, 100, 0, 50)); // invalid non-zero secondDelta when secondWalletId == 0
+        assert(wmAtom.getWalletBalance(a) == 1000);
+
+        // Valid 2-wallet atomic transfer/edit
+        assert(wmAtom.applyBalanceChanges(a, -300, b, 300));
+        assert(wmAtom.getWalletBalance(a) == 700 && wmAtom.getWalletBalance(b) == 800);
+
+        // Same-wallet opposite-sign net delta (even near MAX)
+        assert(wmAtom.applyBalanceChanges(a, -200, a, 50));
+        assert(wmAtom.getWalletBalance(a) == 550);
+
+        // Deleted wallet cannot be modified via applyBalanceChanges
+        assert(wmAtom.deleteWallet(a));
+        assert(!wmAtom.applyBalanceChanges(a, 100));
+        assert(wmAtom.getStoredWalletById(a)->getBalance() == 550);
+
+        std::cout << "-> Wallet Overflow & Atomicity Passed.\n\n";
     }
-    assert(!wm.loadFromBinary(wRec, wPool));
-    assert(wm.getWalletName(1) == "SafeWallet" && wm.getWalletBalance(1) == 777);
 
-    // 2. Bad magic
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
-        out.write("XXXX", 4);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 0);
-        BinaryIO::writeInt32(out, 0);
+    void testRandomAccessAndMultiSessionPersistence() {
+        std::cout << "--- Testing Random-Access Rename/Delete & Multi-Session Save/Load ---\n";
+        const std::string wRec = "test_s5_wallets.dat";
+        const std::string wPool = "test_s5_wallet_names.dat";
+        const std::string sRec = "test_s5_sources.dat";
+        const std::string sPool = "test_s5_source_names.dat";
+        const std::string cRec = "test_s5_categories.dat";
+        const std::string cPool = "test_s5_category_names.dat";
+
+        removeFile(wRec); removeFile(wPool);
+        removeFile(sRec); removeFile(sPool);
+        removeFile(cRec); removeFile(cPool);
+
+        // Session 1: Create, snapshot save, then repeated random-access Rename/Delete via seekg/seekp
+        {
+            WalletManager wm;
+            IncomeSourceManager ism;
+            ExpenseCategoryManager ecm;
+
+            assert(wm.addWallet("Cash", 1000) == 1);
+            assert(wm.addWallet("Bank", 2000) == 2);
+            assert(ism.addIncomeSource("Salary") == 1);
+            assert(ism.addIncomeSource("Bonus") == 2);
+            assert(ecm.addExpenseCategory("Food") == 1);
+            assert(ecm.addExpenseCategory("Rent") == 2);
+
+            assert(wm.saveToBinary(wRec, wPool));
+            assert(ism.saveToBinary(sRec, sPool));
+            assert(ecm.saveToBinary(cRec, cPool));
+
+            const uint64_t wRecSize = getDiskFileSize(wRec);
+            const uint64_t wPoolSize = getDiskFileSize(wPool);
+            assert(wRecSize == BinaryIO::HEADER_SIZE + 2 * BinaryIO::WALLET_RECORD_SIZE);
+
+            // Repeated in-place random-access renames + duplicate/invalid checks + delete
+            assert(wm.renameWalletInBinary(1, "Cash V2", wRec, wPool));
+            assert(wm.renameWalletInBinary(1, "Cash Final", wRec, wPool));
+            assert(!wm.renameWalletInBinary(1, "Bank", wRec, wPool));
+            assert(!wm.renameWalletInBinary(99, "Ghost", wRec, wPool));
+            assert(wm.deleteWalletInBinary(2, wRec));
+            assert(!wm.deleteWalletInBinary(2, wRec));
+            assert(!wm.renameWalletInBinary(2, "DeletedEdit", wRec, wPool));
+
+            // Record file stays fixed-size; Name Pool grows append-only
+            assert(getDiskFileSize(wRec) == wRecSize);
+            assert(getDiskFileSize(wPool) == wPoolSize + std::string("Cash V2").size() + std::string("Cash Final").size());
+
+            assert(ism.renameIncomeSourceInBinary(1, "Base Salary", sRec, sPool));
+            assert(ism.deleteIncomeSourceInBinary(2, sRec));
+            assert(getDiskFileSize(sRec) == BinaryIO::HEADER_SIZE + 2 * BinaryIO::INCOME_SOURCE_RECORD_SIZE);
+
+            assert(ecm.renameExpenseCategoryInBinary(1, "Groceries", cRec, cPool));
+            assert(ecm.deleteExpenseCategoryInBinary(2, cRec));
+            assert(getDiskFileSize(cRec) == BinaryIO::HEADER_SIZE + 2 * BinaryIO::EXPENSE_CATEGORY_RECORD_SIZE);
+        }
+
+        // Session 2: Reload after random-access edits, verify IDs/historical refs, add new records, snapshot save
+        {
+            WalletManager wm;
+            IncomeSourceManager ism;
+            ExpenseCategoryManager ecm;
+
+            assert(wm.loadFromBinary(wRec, wPool));
+            assert(ism.loadFromBinary(sRec, sPool));
+            assert(ecm.loadFromBinary(cRec, cPool));
+
+            assert(wm.getActiveWalletCount() == 1);
+            assert(wm.getWalletName(1) == "Cash Final");
+            assert(wm.getWalletBalance(1) == 1000);
+            assert(!wm.exists(2));
+            assert(wm.getStoredWalletById(2) != nullptr);
+            assert(wm.getStoredWalletById(2)->getName() == "Bank");
+            assert(wm.getStoredWalletById(2)->getBalance() == 2000);
+
+            assert(ism.getIncomeSourceName(1) == "Base Salary");
+            assert(!ism.exists(2));
+            assert(ism.getStoredIncomeSourceById(2)->getName() == "Bonus");
+
+            assert(ecm.getExpenseCategoryName(1) == "Groceries");
+            assert(!ecm.exists(2));
+            assert(ecm.getStoredExpenseCategoryById(2)->getName() == "Rent");
+
+            // Next IDs restored (must be 3, never reusing deleted ID 2)
+            assert(wm.addWallet("Savings", 5000) == 3);
+            assert(ism.addIncomeSource("Freelance") == 3);
+            assert(ecm.addExpenseCategory("Health") == 3);
+
+            assert(wm.saveToBinary(wRec, wPool));
+            assert(ism.saveToBinary(sRec, sPool));
+            assert(ecm.saveToBinary(cRec, cPool));
+        }
+
+        // Session 3: Reload compacted snapshot and verify persistence across multiple sessions
+        {
+            WalletManager wm;
+            IncomeSourceManager ism;
+            ExpenseCategoryManager ecm;
+
+            assert(wm.loadFromBinary(wRec, wPool));
+            assert(ism.loadFromBinary(sRec, sPool));
+            assert(ecm.loadFromBinary(cRec, cPool));
+
+            assert(wm.getActiveWalletCount() == 2);
+            assert(wm.getTotalBalance() == 6000);
+            assert(wm.getWalletName(3) == "Savings");
+            assert(wm.getStoredWalletById(2)->getName() == "Bank");
+            assert(wm.addWallet("Next", 0) == 4);
+
+            assert(ism.getIncomeSourceName(3) == "Freelance");
+            assert(ism.getStoredIncomeSourceById(2)->getName() == "Bonus");
+
+            assert(ecm.getExpenseCategoryName(3) == "Health");
+            assert(ecm.getStoredExpenseCategoryById(2)->getName() == "Rent");
+        }
+
+        removeFile(wRec); removeFile(wPool);
+        removeFile(sRec); removeFile(sPool);
+        removeFile(cRec); removeFile(cPool);
+        std::cout << "-> Random-Access & Multi-Session Persistence Passed.\n\n";
     }
-    assert(!wm.loadFromBinary(wRec, wPool));
-    assert(wm.getWalletBalance(1) == 777);
 
-    // 3. Wrong version (version = 1)
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
-        out.write("WALT", 4);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 0);
-        BinaryIO::writeInt32(out, 0);
+    void testCorruptedBinaryFiles() {
+        std::cout << "--- Testing Invalid & Corrupted Binary Files ---\n";
+        const std::string wRec = "test_s5_corrupt_w.dat";
+        const std::string wPool = "test_s5_corrupt_wp.dat";
+        removeFile(wRec);
+        removeFile(wPool);
+
+        WalletManager wm;
+        assert(wm.addWallet("IntactWallet", 777) == 1);
+
+        // 1. Missing files and identical paths
+        assert(!wm.loadFromBinary(wRec, wPool));
+        assert(!wm.loadFromBinary(wRec, wRec));
+        assert(!wm.saveToBinary(wRec, wRec));
+
+        // 2. Wrong magic
+        {
+            std::ofstream rec(wRec, std::ios::binary | std::ios::trunc);
+            std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
+            BinaryIO::writeHeader(rec, "XXXX", BinaryIO::WALLET_RECORD_SIZE, 0, 1);
+        }
+        assert(!wm.loadFromBinary(wRec, wPool));
+
+        // 3. Wrong version (v1)
+        {
+            std::ofstream rec(wRec, std::ios::binary | std::ios::trunc);
+            std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
+            rec.write(BinaryIO::WALLET_MAGIC, 4);
+            BinaryIO::writeUInt32(rec, 1); // wrong version
+            BinaryIO::writeUInt32(rec, BinaryIO::WALLET_RECORD_SIZE);
+            BinaryIO::writeUInt32(rec, 0);
+            BinaryIO::writeInt32(rec, 1);
+        }
+        assert(!wm.loadFromBinary(wRec, wPool));
+
+        // 4. Truncated record payload (claims 1 record, 0 record bytes present)
+        {
+            std::ofstream rec(wRec, std::ios::binary | std::ios::trunc);
+            std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
+            BinaryIO::writeHeader(rec, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, 1, 2);
+        }
+        assert(!wm.loadFromBinary(wRec, wPool));
+
+        // 5. Out-of-bounds Name Pool reference
+        {
+            std::ofstream rec(wRec, std::ios::binary | std::ios::trunc);
+            std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
+            BinaryIO::writeHeader(rec, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, 1, 2);
+            BinaryIO::writeInt32(rec, 1);
+            BinaryIO::writeUInt32(rec, 50); // out of bounds
+            BinaryIO::writeUInt32(rec, 4);
+            BinaryIO::writeInt64(rec, 100);
+            BinaryIO::writeInt64(rec, 100);
+            BinaryIO::writeUInt8(rec, 0);
+            pool.write("abc", 3);
+        }
+        assert(!wm.loadFromBinary(wRec, wPool));
+
+        // 6. Corrupted deleted flag (> 1)
+        {
+            std::ofstream rec(wRec, std::ios::binary | std::ios::trunc);
+            std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
+            BinaryIO::writeHeader(rec, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, 1, 2);
+            BinaryIO::writeInt32(rec, 1);
+            BinaryIO::writeUInt32(rec, 0);
+            BinaryIO::writeUInt32(rec, 4);
+            BinaryIO::writeInt64(rec, 100);
+            BinaryIO::writeInt64(rec, 100);
+            BinaryIO::writeUInt8(rec, 2);
+            pool.write("Cash", 4);
+        }
+        assert(!wm.loadFromBinary(wRec, wPool));
+
+        // 7. Total balance overflow across loaded active records
+        {
+            std::ofstream rec(wRec, std::ios::binary | std::ios::trunc);
+            std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
+            BinaryIO::writeHeader(rec, BinaryIO::WALLET_MAGIC, BinaryIO::WALLET_RECORD_SIZE, 2, 3);
+            const Money halfPlus = (std::numeric_limits<Money>::max() / 2) + 100;
+            BinaryIO::writeInt32(rec, 1);
+            BinaryIO::writeUInt32(rec, 0);
+            BinaryIO::writeUInt32(rec, 2);
+            BinaryIO::writeInt64(rec, 0);
+            BinaryIO::writeInt64(rec, halfPlus);
+            BinaryIO::writeUInt8(rec, 0);
+
+            BinaryIO::writeInt32(rec, 2);
+            BinaryIO::writeUInt32(rec, 2);
+            BinaryIO::writeUInt32(rec, 2);
+            BinaryIO::writeInt64(rec, 0);
+            BinaryIO::writeInt64(rec, halfPlus);
+            BinaryIO::writeUInt8(rec, 0);
+            pool.write("W1W2", 4);
+        }
+        assert(!wm.loadFromBinary(wRec, wPool));
+
+        // Existing RAM state must remain intact after every failed load
+        assert(wm.getActiveWalletCount() == 1);
+        assert(wm.getWalletName(1) == "IntactWallet");
+        assert(wm.getWalletBalance(1) == 777);
+
+        removeFile(wRec);
+        removeFile(wPool);
+        std::cout << "-> Corrupted Binary Files Passed.\n\n";
     }
-    assert(!wm.loadFromBinary(wRec, wPool));
-
-    // 4. Truncated record file (claims 1 record, has 0 record bytes)
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
-        out.write("WALT", 4);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 0);
-    }
-    assert(!wm.loadFromBinary(wRec, wPool));
-
-    // 5. Out-of-bounds Name Pool offset/length
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
-        out.write("WALT", 4);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 0);
-        // Record pointing to offset 100 len 5 while pool is 3 bytes
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeUint32(out, 100);
-        BinaryIO::writeUint32(out, 5);
-        BinaryIO::writeInt64(out, 0);
-        BinaryIO::writeInt64(out, 0);
-        BinaryIO::writeUint8(out, 0);
-        pool.write("abc", 3);
-    }
-    assert(!wm.loadFromBinary(wRec, wPool));
-
-    // 6. Corrupted nextId (nextId <= maxSeenId)
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
-        out.write("WALT", 4);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 1); // invalid: id=1 exists so nextId must be >= 2
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 0);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeUint32(out, 0);
-        BinaryIO::writeUint32(out, 4);
-        BinaryIO::writeInt64(out, 10);
-        BinaryIO::writeInt64(out, 10);
-        BinaryIO::writeUint8(out, 0);
-        pool.write("Cash", 4);
-    }
-    assert(!wm.loadFromBinary(wRec, wPool));
-
-    // 7. Corrupted deletedFlag (value = 2)
-    {
-        std::ofstream out(wRec, std::ios::binary | std::ios::trunc);
-        std::ofstream pool(wPool, std::ios::binary | std::ios::trunc);
-        out.write("WALT", 4);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 2);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeInt32(out, 0);
-        BinaryIO::writeInt32(out, 1);
-        BinaryIO::writeUint32(out, 0);
-        BinaryIO::writeUint32(out, 4);
-        BinaryIO::writeInt64(out, 10);
-        BinaryIO::writeInt64(out, 10);
-        BinaryIO::writeUint8(out, 2);
-        pool.write("Cash", 4);
-    }
-    assert(!wm.loadFromBinary(wRec, wPool));
-
-    // RAM state must still be completely untouched after all corrupted load attempts
-    assert(wm.getActiveWalletCount() == 1);
-    assert(wm.getWalletName(1) == "SafeWallet");
-    assert(wm.getWalletBalance(1) == 777);
-
-    removeFileIfPresent(wRec);
-    removeFileIfPresent(wPool);
-}
 
 } // namespace
 
 int main() {
+    std::cout << "=== SPRINT 5 MASTER DATA TESTS ===\n";
     testBinaryIORegression();
-    testCrudAndValidation();
-    testWalletBalanceOverflowAndAtomicity();
-    testRandomAccessRenameDeleteAndMultiSessionPersistence();
+    testWalletOperations();
+    testIncomeSourceAndExpenseCategoryCrud();
+    testWalletOverflowAndAtomicity();
+    testRandomAccessAndMultiSessionPersistence();
     testCorruptedBinaryFiles();
-    std::cout << "ALL SPRINT 5 MASTER DATA TESTS PASSED.\n";
+    std::cout << "All Sprint 5 master data tests passed!\n";
     return 0;
 }
